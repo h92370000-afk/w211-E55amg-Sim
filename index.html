@@ -1,0 +1,4246 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>W211 E55 AMG 수동변속 시뮬레이터 v84</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      background-color: #090d16 !important;
+      color: #f1f5f9;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      width: 100%;
+      height: 100dvh;
+      touch-action: none;
+      overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .app {
+      max-width: 540px;
+      margin: 0 auto;
+      background-color: #0f1624;
+      height: 100dvh;
+      max-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding:
+        max(4px, env(safe-area-inset-top))
+        max(6px, env(safe-area-inset-left))
+        max(6px, env(safe-area-inset-bottom))
+        max(6px, env(safe-area-inset-right));
+      box-sizing: border-box;
+      overflow: hidden;
+      border-left: 1px solid rgba(148, 163, 184, 0.16);
+      border-right: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.72);
+    }
+
+    /* 1. Top Bar */
+    .topbar {
+      width: 100%;
+      padding: 4px 6px;
+      background: #0d1420;
+      border: 1px solid rgba(100, 116, 139, 0.45);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      flex-shrink: 0;
+      z-index: 30;
+      margin-bottom: 4px;
+    }
+
+    .top-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .btn {
+      padding: 4px 7px;
+      border-radius: 7px;
+      font-size: 9.5px;
+      font-weight: 800;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #e2e8f0;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .btn:active { transform: scale(0.95); }
+    .btn.cam {
+      background: #0284c7;
+      border-color: #7dd3fc;
+      color: #fff;
+    }
+    .btn.road-mode {
+      background: #0f766e;
+      border-color: #5eead4;
+      color: #ecfeff;
+    }
+    .btn.road-mode.curved {
+      background: #7c3aed;
+      border-color: #c4b5fd;
+      color: #f5f3ff;
+    }
+
+    .pill {
+      padding: 3.5px 6px;
+      border-radius: 7px;
+      font-size: 9.5px;
+      font-weight: 800;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #fde047;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .pill.timer {
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.45);
+      background: #0a1426;
+    }
+    .pill.off {
+      background: rgba(244, 63, 94, 0.14);
+      border-color: rgba(244, 63, 94, 0.45);
+      color: #fda4af;
+    }
+    .pill.on {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(52, 211, 153, 0.55);
+      color: #6ee7b7;
+    }
+    .pill.stopping {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(251, 191, 36, 0.55);
+      color: #fde047;
+    }
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #f43f5e;
+    }
+    .pill.on .dot {
+      background: #34d399;
+      box-shadow: 0 0 6px #34d399;
+    }
+    .pill.stopping .dot {
+      background: #fbbf24;
+      box-shadow: 0 0 6px #fbbf24;
+    }
+
+    /* 2. Upper Visual Stack */
+    .upper-stack {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+
+    .road-box {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 118px;
+      background: #1d6fd6;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .badge-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    @keyframes badgePop {
+      0% { transform: translate(-50%, -40%) scale(0.75); opacity: 0; }
+      15% { transform: translate(-50%, -50%) scale(1.06); opacity: 1; }
+      80% { transform: translate(-50%, -54%) scale(1.0); opacity: 1; }
+      100% { transform: translate(-50%, -64%) scale(0.94); opacity: 0; }
+    }
+    .badge {
+      position: absolute;
+      left: 50%;
+      top: 32%;
+      padding: 8px 16px;
+      border-radius: 14px;
+      border: 2px solid #475569;
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      text-align: center;
+      animation: badgePop 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .badge.perfect { border-color: #34d399; color: #6ee7b7; background: rgba(6, 78, 59, 0.92); }
+    .badge.good    { border-color: #38bdf8; color: #bae6fd; background: rgba(12, 74, 110, 0.92); }
+    .badge.shock   { border-color: #fbbf24; color: #fde68a; background: rgba(120, 53, 15, 0.92); }
+    .badge.danger  { border-color: #f43f5e; color: #fecdd3; background: rgba(136, 19, 55, 0.92); }
+    .badge-title { font-size: 14px; font-weight: 900; white-space: nowrap; }
+    .badge-sub   { font-size: 10px; font-weight: 700; opacity: 0.92; margin-top: 2px; white-space: nowrap; }
+
+    /* 3. Dedicated Brushed Silver 3-Ring AMG Instrument Cluster Bar + ENGINE START/STOP Button */
+    .mid-cluster-bar {
+      position: relative;
+      width: 100%;
+      height: clamp(88px, 14.5dvh, 110px);
+      flex-shrink: 0;
+      background: linear-gradient(180deg, #1b2230 0%, #0f141e 100%);
+      border-top: 1px solid rgba(226, 232, 240, 0.22);
+      border-bottom: 1px solid rgba(226, 232, 240, 0.18);
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+    }
+
+    /* Realistic Brushed Silver Circular Mercedes ENGINE START/STOP Push Button */
+    .engine-start-btn {
+      position: absolute;
+      right: clamp(6px, 2.2vw, 14px);
+      top: 50%;
+      transform: translateY(-50%);
+      width: clamp(54px, 14.5vw, 66px);
+      height: clamp(54px, 14.5vw, 66px);
+      border-radius: 50%;
+      border: 2.5px solid #94a3b8;
+      padding: 0;
+      cursor: pointer;
+      touch-action: manipulation;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.5px;
+      background:
+        radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.92) 0%, rgba(226, 232, 240, 0.65) 26%, rgba(148, 163, 184, 0.55) 68%, rgba(100, 116, 139, 0.85) 100%),
+        repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0px, rgba(255, 255, 255, 0.16) 1px, rgba(15, 23, 42, 0.06) 1px, rgba(15, 23, 42, 0.06) 2px);
+      box-shadow:
+        0 0 0 3px #1e293b,
+        0 0 0 4.5px rgba(203, 213, 225, 0.35),
+        0 6px 14px rgba(0, 0, 0, 0.72),
+        inset 0 2px 3px rgba(255, 255, 255, 0.85),
+        inset 0 -3px 6px rgba(15, 23, 42, 0.45);
+      transition: transform 0.08s ease, box-shadow 0.14s ease, border-color 0.18s ease;
+    }
+
+    .engine-start-btn:active {
+      transform: translateY(-50%) scale(0.93);
+      box-shadow:
+        0 0 0 3px #0f172a,
+        0 0 0 4.5px rgba(203, 213, 225, 0.25),
+        0 2px 6px rgba(0, 0, 0, 0.85),
+        inset 0 3px 8px rgba(15, 23, 42, 0.58);
+    }
+
+    .engine-start-btn.running {
+      border-color: #6ee7b7;
+      box-shadow:
+        0 0 0 3px #064e3b,
+        0 0 14px rgba(52, 211, 153, 0.65),
+        0 6px 14px rgba(0, 0, 0, 0.72),
+        inset 0 2px 3px rgba(255, 255, 255, 0.88),
+        inset 0 -3px 6px rgba(15, 23, 42, 0.42);
+    }
+
+    .esb-line {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-weight: 900;
+      letter-spacing: 0.45px;
+      line-height: 1.05;
+      color: #0f172a;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.78);
+      pointer-events: none;
+    }
+    .esb-engine { font-size: clamp(7.2px, 1.9vw, 8.6px); margin-bottom: 1.5px; }
+    .esb-start  { font-size: clamp(7.0px, 1.85vw, 8.4px); }
+    .esb-div    { width: 62%; height: 1px; background: rgba(15, 23, 42, 0.55); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.55); margin: 0.5px 0; pointer-events: none; }
+    .esb-stop   { font-size: clamp(7.0px, 1.85vw, 8.4px); }
+
+    /* 4. Bottom Control Panel */
+    .controls {
+      width: 100%;
+      height: clamp(190px, 34dvh, 252px);
+      flex-shrink: 0;
+      padding: 6px 4px 4px 4px;
+      background: linear-gradient(180deg, #151e2c 0%, #0c121d 100%);
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+      margin-top: 4px;
+      border-radius: 12px;
+      border: 1px solid rgba(100, 116, 139, 0.28);
+      min-height: 0;
+    }
+
+    .pedals {
+      width: 49%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .pedal-col {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .pedal-top {
+      text-align: center;
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: 0.3px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .pedal-top.c { color: #38bdf8; }
+    .pedal-top.b { color: #f43f5e; }
+    .pedal-top.g { color: #34d399; }
+
+    .pedal-pad {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      border-radius: 11px;
+      overflow: hidden;
+      touch-action: none;
+      background:
+        repeating-linear-gradient(
+          0deg,
+          rgba(203, 213, 225, 0.22) 0px,
+          rgba(203, 213, 225, 0.22) 1.5px,
+          transparent 1.5px,
+          transparent 11px
+        ),
+        linear-gradient(180deg, rgba(15, 23, 42, 0.9) 0%, rgba(9, 13, 22, 0.96) 100%);
+      border: 2px solid #94a3b8;
+      box-shadow: inset 0 0 0 1px rgba(203, 213, 225, 0.25), inset 0 2px 12px rgba(0, 0, 0, 0.78);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 4px;
+    }
+    .pedal-pad.in-bite {
+      border-color: #facc15 !important;
+      box-shadow: inset 0 0 16px rgba(250, 204, 21, 0.25), 0 0 10px rgba(250, 204, 21, 0.45) !important;
+    }
+
+    .bite-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      border-top: 2px dashed rgba(203, 213, 225, 0.72);
+      pointer-events: none;
+      z-index: 2;
+    }
+    .bite-line.top { bottom: 76%; }
+    .bite-line.bot { bottom: 63%; }
+
+    .pedal-fill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 0%;
+      pointer-events: none;
+      z-index: 1;
+      background: linear-gradient(to top, rgba(2, 132, 199, 0.85), rgba(56, 189, 248, 0.42));
+    }
+    .pedal-pad.b .pedal-fill {
+      background: linear-gradient(to top, rgba(225, 29, 72, 0.85), rgba(251, 113, 133, 0.42));
+    }
+    .pedal-pad.g .pedal-fill {
+      background: linear-gradient(to top, rgba(5, 150, 105, 0.85), rgba(52, 211, 153, 0.42));
+    }
+
+    .pedal-marker {
+      position: absolute;
+      left: 4px;
+      right: 4px;
+      height: 2px;
+      bottom: 0%;
+      background: #fff;
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.9);
+      pointer-events: none;
+      opacity: 0;
+      z-index: 3;
+    }
+    .pedal-pad.active .pedal-marker { opacity: 1; }
+
+    .pedal-pct {
+      position: relative;
+      z-index: 4;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+      pointer-events: none;
+    }
+
+    /* Slim Vertical Parking Brake / Handbrake Lever ('P') */
+    .handbrake-col {
+      width: 28px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .hb-top {
+      font-size: 9px;
+      font-weight: 900;
+      color: #94a3b8;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .hb-top.engaged {
+      color: #f87171;
+      text-shadow: 0 0 6px rgba(239, 68, 68, 0.7);
+    }
+
+    .hb-btn {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 0;
+      border-radius: 10px;
+      border: 1.5px solid #475569;
+      background: linear-gradient(180deg, #0b101a 0%, #141b27 50%, #090d16 100%);
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.85);
+      padding: 6px 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .hb-btn.engaged {
+      border-color: rgba(239, 68, 68, 0.85);
+      box-shadow: inset 0 0 14px rgba(220, 38, 38, 0.24), 0 0 8px rgba(239, 68, 68, 0.35);
+    }
+
+    .hb-led {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #334155;
+      border: 1px solid #475569;
+      transition: background 0.14s ease, box-shadow 0.14s ease;
+      z-index: 2;
+    }
+    .hb-btn.engaged .hb-led {
+      background: #ef4444;
+      border-color: #fecaca;
+      box-shadow: 0 0 8px #ef4444;
+    }
+
+    .hb-track {
+      position: relative;
+      width: 6px;
+      flex: 1 1 auto;
+      margin: 6px 0;
+      border-radius: 999px;
+      background: #070a10;
+      border: 1px solid #334155;
+      box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.9);
+    }
+
+    .hb-lever {
+      position: absolute;
+      left: 50%;
+      bottom: 8%;
+      width: 14px;
+      height: 36px;
+      transform: translateX(-50%);
+      border-radius: 5px;
+      background: linear-gradient(90deg, #334155 0%, #cbd5e1 48%, #475569 100%);
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.7);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding-top: 2px;
+      transition: bottom 0.14s cubic-bezier(0.22, 1, 0.36, 1), background 0.14s ease;
+    }
+    .hb-lever::after {
+      content: '';
+      width: 6px;
+      height: 3px;
+      border-radius: 2px;
+      background: #94a3b8;
+    }
+    .hb-btn.engaged .hb-lever {
+      bottom: calc(92% - 36px);
+      background: linear-gradient(90deg, #7f1d1d 0%, #ef4444 50%, #991b1b 100%);
+      border-color: #fecaca;
+    }
+    .hb-btn.engaged .hb-lever::after {
+      background: #f8fafc;
+    }
+
+    /* Carbon Fiber Diagonal Weave H-Pattern Shifter */
+    .shifter-col {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 0;
+      padding-left: 6px;
+      border-left: 1px solid rgba(71, 85, 105, 0.55);
+    }
+
+    .shifter-hdr {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      font-size: 9px;
+      font-weight: 900;
+      color: #e2e8f0;
+      margin-bottom: 3px;
+      flex-shrink: 0;
+    }
+
+    .shifter-hdr-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+    }
+
+    .shifter-hdr-hint {
+      font-size: 8px;
+      color: #94a3b8;
+      line-height: 1;
+    }
+
+    @keyframes hazardPulse {
+      0%, 100% {
+        background-color: rgba(220, 38, 38, 0.35);
+        border-color: #ef4444;
+        box-shadow: 0 0 8px rgba(239, 68, 68, 0.65);
+      }
+      50% {
+        background-color: rgba(127, 29, 29, 0.25);
+        border-color: rgba(239, 68, 68, 0.55);
+        box-shadow: 0 0 2px rgba(239, 68, 68, 0.25);
+      }
+    }
+
+    .hazard-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 20px;
+      padding: 0;
+      border-radius: 6px;
+      border: 1.5px solid #475569;
+      background: #141923;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.08s ease;
+    }
+    .hazard-btn:active { transform: scale(0.92); }
+    .hazard-btn.active { animation: hazardPulse 0.96s infinite ease-in-out; }
+
+    .carbon-gate {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      border-radius: 14px;
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      touch-action: none;
+      background-color: #0e1117;
+      background-image:
+        repeating-linear-gradient(45deg, rgba(31, 38, 51, 0.85) 0px, rgba(31, 38, 51, 0.85) 3px, rgba(20, 24, 32, 0.92) 3px, rgba(20, 24, 32, 0.92) 6px),
+        repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.04) 0px, rgba(255, 255, 255, 0.04) 3px, rgba(14, 17, 23, 0.92) 3px, rgba(14, 17, 23, 0.92) 6px);
+      border: 2px solid #334155;
+      box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.85), 0 4px 12px rgba(0, 0, 0, 0.55);
+    }
+
+    .gate-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .gate-row {
+      position: relative;
+      z-index: 10;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      height: 33%;
+    }
+    .gate-row.mid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      height: 26%;
+    }
+
+    .gear-slot-hit {
+      border-radius: 8px;
+      background: transparent;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: #f8fafc;
+      font-weight: 900;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .gear-slot-hit.rail-hit {
+      background: transparent;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      color: transparent;
+    }
+    .gear-slot-hit.active {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(226, 232, 240, 0.72);
+      color: #f8fafc;
+      box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.12);
+    }
+    .gear-slot-hit.active-r {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: rgba(251, 113, 133, 0.85);
+      color: #fda4af;
+      box-shadow: inset 0 0 10px rgba(244, 63, 94, 0.24);
+    }
+
+    .knob-assembly {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 48px;
+      height: 48px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 25;
+      transition: left 0.065s linear, top 0.065s linear;
+    }
+    .knob-assembly.spring-return {
+      transition: left 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), top 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .knob-assembly.dragging { transition: none; }
+
+    @keyframes shake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-4px, 2px); }
+      40% { transform: translate(4px, -2px); }
+      65% { transform: translate(-2px, 1px); }
+      85% { transform: translate(2px, -1px); }
+    }
+    .shake-active { animation: shake 0.22s ease-out; }
+  </style>
+</head>
+<body>
+  <div class="app" id="game-root">
+    <!-- 1. Top Bar: ON/OFF badge moved to VERY LEFT, old 시동(I) button removed -->
+    <header class="topbar">
+      <div class="top-group">
+        <div class="pill off" id="engine-badge">
+          <span class="dot" id="engine-dot"></span>
+          <span id="engine-text">OFF</span>
+        </div>
+        <button class="btn road-mode" id="road-mode-btn">직선</button>
+      </div>
+      <div class="top-group">
+        <div class="pill mono"><span id="distance-text">0 m</span></div>
+        <div class="pill timer mono"><span id="timer-text">00.0 s</span></div>
+        <button class="btn cam" id="cam-btn">1인칭(실내)</button>
+      </div>
+    </header>
+
+    <!-- 2. Upper Visual Stack -->
+    <div class="upper-stack">
+      <section class="road-box" id="viewport-area">
+        <canvas id="road-canvas"></canvas>
+        <div class="badge-layer" id="badge-container"></div>
+      </section>
+
+      <!-- 3. Dedicated W211 E55 AMG Brushed Silver 3-Ring Cluster Bar + Circular ENGINE START/STOP Button -->
+      <section class="mid-cluster-bar" id="mid-cluster-bar">
+        <canvas id="cluster-canvas"></canvas>
+        <button type="button" class="engine-start-btn" id="ignition-btn" aria-label="엔진 시동 버튼" title="ENGINE START/STOP (I)">
+          <span class="esb-line esb-engine">ENGINE</span>
+          <span class="esb-line esb-start">START</span>
+          <span class="esb-div"></span>
+          <span class="esb-line esb-stop">STOP</span>
+        </button>
+      </section>
+    </div>
+
+    <!-- 4. Bottom Control Panel -->
+    <section class="controls">
+      <div class="pedals">
+        <div class="pedal-col">
+          <div class="pedal-top c">CLUTCH</div>
+          <div class="pedal-pad" id="pedal-clutch">
+            <div class="bite-line top"></div>
+            <div class="bite-line bot"></div>
+            <div class="pedal-fill" id="fill-clutch"></div>
+            <div class="pedal-marker" id="marker-clutch"></div>
+            <div class="pedal-pct mono" id="pct-clutch">0%</div>
+          </div>
+        </div>
+
+        <div class="pedal-col">
+          <div class="pedal-top b">BRAKE</div>
+          <div class="pedal-pad b" id="pedal-brake">
+            <div class="pedal-fill" id="fill-brake"></div>
+            <div class="pedal-marker" id="marker-brake"></div>
+            <div class="pedal-pct mono" id="pct-brake">0%</div>
+          </div>
+        </div>
+
+        <div class="pedal-col">
+          <div class="pedal-top g">ACCEL</div>
+          <div class="pedal-pad g" id="pedal-gas">
+            <div class="pedal-fill" id="fill-gas"></div>
+            <div class="pedal-marker" id="marker-gas"></div>
+            <div class="pedal-pct mono" id="pct-gas">0%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Slim Vertical Parking Brake / Handbrake Lever ('P') -->
+      <div class="handbrake-col">
+        <div class="hb-top mono" id="hb-label">P</div>
+        <button type="button" class="hb-btn" id="handbrake-btn" aria-label="주차 브레이크" title="주차 브레이크 (P)">
+          <span class="hb-led"></span>
+          <span class="hb-track">
+            <span class="hb-lever"></span>
+          </span>
+        </button>
+      </div>
+
+      <!-- Carbon Fiber H-Pattern Shifter -->
+      <div class="shifter-col">
+        <div class="shifter-hdr">
+          <span>H-PATTERN</span>
+          <div class="shifter-hdr-right">
+            <button type="button" class="hazard-btn" id="hazard-btn" aria-label="비상등" title="비상등">
+              <svg width="16" height="14" viewBox="0 0 24 21" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <polygon points="12,1.5 22.5,19.5 1.5,19.5" stroke="#ef4444" stroke-width="2.1" stroke-linejoin="round" fill="none"/>
+                <polygon points="12,6.8 17.8,16.8 6.2,16.8" stroke="#ef4444" stroke-width="1.5" stroke-linejoin="round" fill="rgba(239,68,68,0.2)"/>
+              </svg>
+            </button>
+            <span class="shifter-hdr-hint">터치/레일 밀기</span>
+          </div>
+        </div>
+        <div class="carbon-gate" id="shifter-gate">
+          <svg class="gate-svg" viewBox="0 0 180 200" preserveAspectRatio="none">
+            <rect x="26" y="20" width="16" height="160" rx="8" fill="#0e1117" stroke="#334155" stroke-width="2"/>
+            <rect x="82" y="20" width="16" height="160" rx="8" fill="#0e1117" stroke="#334155" stroke-width="2"/>
+            <rect x="138" y="20" width="16" height="160" rx="8" fill="#0e1117" stroke="#334155" stroke-width="2"/>
+            <rect x="26" y="92" width="128" height="16" rx="8" fill="#0e1117" stroke="#475569" stroke-width="2"/>
+            <circle cx="34" cy="38" r="2.5" fill="#475569"/>
+            <circle cx="90" cy="38" r="2.5" fill="#475569"/>
+            <circle cx="146" cy="38" r="2.5" fill="#475569"/>
+            <circle cx="34" cy="162" r="2.5" fill="#475569"/>
+            <circle cx="90" cy="162" r="2.5" fill="#475569"/>
+            <circle cx="146" cy="162" r="2.5" fill="#f43f5e"/>
+          </svg>
+
+          <div class="gate-row">
+            <button data-gear="1" class="gear-slot-hit mono">1</button>
+            <button data-gear="3" class="gear-slot-hit mono">3</button>
+            <button data-gear="5" class="gear-slot-hit mono">5</button>
+          </div>
+          <div class="gate-row mid">
+            <button data-gear="0" data-rail="left" class="gear-slot-hit rail-hit mono" aria-label="Neutral Left"></button>
+            <button data-gear="0" data-rail="center" class="gear-slot-hit active mono">N</button>
+            <button data-gear="0" data-rail="right" class="gear-slot-hit rail-hit mono" aria-label="Neutral Right"></button>
+          </div>
+          <div class="gate-row">
+            <button data-gear="2" class="gear-slot-hit mono">2</button>
+            <button data-gear="4" class="gear-slot-hit mono">4</button>
+            <button data-gear="-1" class="gear-slot-hit mono">R</button>
+          </div>
+
+          <div class="knob-assembly" id="knob-assembly">
+            <svg viewBox="0 0 80 80" width="100%" height="100%">
+              <defs>
+                <linearGradient id="chromeGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#64748b"/>
+                  <stop offset="50%" stop-color="#f8fafc"/>
+                  <stop offset="100%" stop-color="#475569"/>
+                </linearGradient>
+                <radialGradient id="knobGrad" cx="35%" cy="30%" r="70%">
+                  <stop offset="0%" stop-color="#475569"/>
+                  <stop offset="55%" stop-color="#1e2430"/>
+                  <stop offset="100%" stop-color="#090c12"/>
+                </radialGradient>
+              </defs>
+              <path d="M18 68 Q22 44 33 34 L47 34 Q58 44 62 68 Q40 74 18 68 Z" fill="#181b22" stroke="#475569" stroke-width="1.5"/>
+              <path d="M24 61 Q40 65 56 61" fill="none" stroke="#0b0d12" stroke-width="2"/>
+              <rect x="31" y="31" width="18" height="6" rx="3" fill="url(#chromeGrad)" stroke="#475569" stroke-width="0.8"/>
+              <ellipse cx="40" cy="22" rx="14" ry="15" fill="url(#knobGrad)" stroke="#cbd5e1" stroke-width="1.2"/>
+              <circle cx="40" cy="17" r="7.5" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.1"/>
+              <text id="knob-cap-text" x="40" y="19.8" text-anchor="middle" fill="#f8fafc" font-size="8.5" font-weight="900" font-family="monospace">N</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    function showRenderGuardError(err) {
+      try {
+        const root = document.getElementById('game-root');
+        if (root && !root.dataset.mounted) {
+          const msg = err && err.message ? err.message : String(err);
+          root.innerHTML = `<div style="padding:20px;background:#0f1624;color:#fca5a5;font-family:monospace;font-size:13px;line-height:1.5;min-height:100dvh;"><strong>Render Guard</strong><br/>시뮬레이터 초기화 중 오류가 발생했습니다.<br/>${msg}</div>`;
+        }
+      } catch (_) {}
+    }
+    window.addEventListener('error', (e) => showRenderGuardError(e.error || e.message));
+
+    function drawRoundRect(targetCtx, x, y, w, h, r) {
+      try {
+        const radii = Array.isArray(r) ? r : [r, r, r, r];
+        const tl = Math.min(Math.max(0, radii[0] || 0), w / 2, h / 2);
+        const tr = Math.min(Math.max(0, radii[1] !== undefined ? radii[1] : tl), w / 2, h / 2);
+        const br = Math.min(Math.max(0, radii[2] !== undefined ? radii[2] : tl), w / 2, h / 2);
+        const bl = Math.min(Math.max(0, radii[3] !== undefined ? radii[3] : tr), w / 2, h / 2);
+        targetCtx.moveTo(x + tl, y);
+        targetCtx.lineTo(x + w - tr, y);
+        targetCtx.arcTo(x + w, y, x + w, y + tr, tr);
+        targetCtx.lineTo(x + w, y + h - br);
+        targetCtx.arcTo(x + w, y + h, x + w - br, y + h, br);
+        targetCtx.lineTo(x + bl, y + h);
+        targetCtx.arcTo(x, y + h, x, y + h - bl, bl);
+        targetCtx.lineTo(x, y + tl);
+        targetCtx.arcTo(x, y, x + tl, y, tl);
+        targetCtx.closePath();
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // 1. Real W211 E55 AMG Specs & Simulation State (v84)
+    // =========================================================================
+    const SPECS = {
+      mass: 1922,
+      gravity: 9.81,
+      wheelRadius: 0.3212,
+      finalDrive: 2.65,
+      gearRatios: { '-1': -3.16, '0': 0, '1': 3.59, '2': 2.19, '3': 1.41, '4': 1.00, '5': 0.83 },
+      biteLow: 0.63,
+      biteHigh: 0.76,
+      idleCreepMaxMs: 7.2 / 3.6,
+      idleRpm: 780,
+      redlineRpm: 6500,
+      fuelCutRpm: 7000,
+      maxRpm: 8000,
+      maxSpeedKmh: 320,
+      stallRpm: 440,
+      airDragCoeff: 0.37,
+      rollingResistance: 175,
+      maxBrakeForce: 14800,
+      handbrakeForce: 11200,
+      shutdownDuration: 0.68
+    };
+
+    const EXHAUST_TIPS_LOCAL = [
+      { x: -64.7, y: -17.4 },
+      { x: -50.2, y: -17.4 },
+      { x: 49.8,  y: -17.4 },
+      { x: 64.3,  y: -17.4 }
+    ];
+
+    const CORNER_PATTERNS = [
+      { name: 'straight', len: 220, curve: 0.0 },
+      { name: 'gentleR',  len: 260, curve: 0.58 },
+      { name: 'gentleL',  len: 260, curve: -0.58 },
+      { name: 'sweepR',   len: 310, curve: 1.06 },
+      { name: 'sweepL',   len: 310, curve: -1.06 },
+      { name: 'sCurveRL', len: 390, sCurve: true, curve: 1.08 },
+      { name: 'sCurveLR', len: 390, sCurve: true, curve: -1.08 }
+    ];
+
+    const state = {
+      sound: true,
+      engineState: 'OFF',
+      crankTimer: 0,
+      shutdownTimer: 0,
+      shutdownStartRpm: 0,
+      shutdownShudderTimers: [],
+      cameraMode: 'CHASE',
+      roadMode: 'STRAIGHT',
+      hazardOn: false,
+      hazardBlinkOn: false,
+      hazardTimer: 0,
+      handbrakeOn: false,
+      rpm: 0,
+      speedMs: 0,
+      distance: 0,
+      trackPos: 0,
+      currentSlope: 0,
+      currentElevMeters: 0,
+      currentCurve: 0,
+      accelTimer: 0,
+      accelTimerActive: false,
+      gear: 0,
+      throttle: 0,
+      prevThrottle: 0,
+      peakThrottleBeforeLift: 0,
+      throttleLiftCooldown: 0,
+      shiftSuppressTimer: 0,
+      brake: 0,
+      clutch: 0,
+      keys: { gas: false, brake: false, clutch: false },
+      ptr: {
+        gas: { active: false, id: null, value: 0 },
+        brake: { active: false, id: null, value: 0 },
+        clutch: { active: false, id: null, value: 0 }
+      },
+      shifterDrag: { active: false, id: null, x: 0.5, y: 0.5, lastNotch: 0, railSide: null },
+      shiftAnimTimers: [],
+      isShiftAnimating: false,
+      lastGearFrom: 0,
+      clutchWasDisengaged: true,
+      prevClutch: 0,
+      prevInBite: false,
+      lastBiteToast: 0,
+      biteHoldTime: 0,
+      launchPrimed: false,
+      lugTimer: 0,
+      fuelCutTimer: 0,
+      lastRedlineToast: 0,
+      chassisOffsetY: 0,
+      chassisVelY: 0,
+      squatCurrent: 0,
+      curbScroll: 0,
+      tireTreadPhase: 0,
+      steerAngle: 0,
+      puffs: [],
+      exhaustFlashes: [],
+      popQueue: []
+    };
+
+    const courseChunks = [];
+    let courseBuiltUpTo = 0;
+    let lastChunkIdx = -1;
+
+    function ensureCourseBuilt(targetDist) {
+      while (courseBuiltUpTo < targetDist + 2600) {
+        let pickIdx = 0;
+        if (courseChunks.length === 0) {
+          pickIdx = 0;
+        } else {
+          for (let tries = 0; tries < 5; tries++) {
+            const candidate = Math.floor(Math.random() * CORNER_PATTERNS.length);
+            if (candidate !== lastChunkIdx) {
+              pickIdx = candidate;
+              break;
+            }
+          }
+        }
+        const pat = CORNER_PATTERNS[pickIdx];
+        courseChunks.push({
+          start: courseBuiltUpTo,
+          end: courseBuiltUpTo + pat.len,
+          len: pat.len,
+          curve: pat.curve,
+          sCurve: Boolean(pat.sCurve)
+        });
+        courseBuiltUpTo += pat.len;
+        lastChunkIdx = pickIdx;
+      }
+    }
+    ensureCourseBuilt(0);
+
+    const hillSegments = [];
+    let hillBuiltUpTo = 0;
+    let hillElevationCursor = 0;
+    let hillSeed = 0;
+
+    function ensureHillsBuilt(targetDist) {
+      while (hillBuiltUpTo < targetDist + 4200) {
+        hillSeed += 1;
+        const r1 = Math.sin(hillSeed * 12.9898) * 43758.5453;
+        const frac1 = r1 - Math.floor(r1);
+        const r2 = Math.sin(hillSeed * 78.233) * 24634.6345;
+        const frac2 = r2 - Math.floor(r2);
+
+        const flatLen = 460 + Math.floor(frac1 * 440);
+        const upLen = 920 + Math.floor(frac2 * 640);
+        const downLen = 920 + Math.floor(((frac1 + frac2) % 1) * 640);
+        const peakGain = 46 + frac1 * 34;
+
+        const s0 = hillBuiltUpTo;
+        const s1 = s0 + flatLen;
+        const s2 = s1 + upLen;
+        const s3 = s2 + downLen;
+
+        const e0 = hillElevationCursor;
+        const e1 = e0;
+        const e2 = e0 + peakGain;
+        const e3 = Math.max(0, e0 + peakGain * 0.14);
+
+        hillSegments.push(
+          { type: 'flat', start: s0, end: s1, eStart: e0, eEnd: e1 },
+          { type: 'up',   start: s1, end: s2, eStart: e1, eEnd: e2 },
+          { type: 'down', start: s2, end: s3, eStart: e2, eEnd: e3 }
+        );
+        hillBuiltUpTo = s3;
+        hillElevationCursor = e3;
+      }
+    }
+    ensureHillsBuilt(0);
+
+    function smoothStep(t) {
+      const c = Math.max(0, Math.min(1, t));
+      return c * c * (3 - 2 * c);
+    }
+
+    function getMountainProfile(d) {
+      if (state.roadMode !== 'CURVED') {
+        return { elevMeters: 0, slope: 0, type: 'flat' };
+      }
+      const clampedD = Math.max(0, d);
+      ensureHillsBuilt(clampedD);
+      let seg = hillSegments[0];
+      for (let i = 0; i < hillSegments.length; i++) {
+        const s = hillSegments[i];
+        if (clampedD >= s.start && clampedD <= s.end) {
+          seg = s;
+          break;
+        }
+      }
+      const span = Math.max(1, seg.end - seg.start);
+      const u = (clampedD - seg.start) / span;
+      const su = smoothStep(u);
+      const elevMeters = seg.eStart + (seg.eEnd - seg.eStart) * su;
+
+      const delta = 14;
+      const dPlus = clampedD + delta;
+      ensureHillsBuilt(dPlus);
+      let segP = seg;
+      for (let i = 0; i < hillSegments.length; i++) {
+        const s = hillSegments[i];
+        if (dPlus >= s.start && dPlus <= s.end) {
+          segP = s;
+          break;
+        }
+      }
+      const uP = (dPlus - segP.start) / Math.max(1, segP.end - segP.start);
+      const elevPlus = segP.eStart + (segP.eEnd - segP.eStart) * smoothStep(uP);
+      const slope = (elevPlus - elevMeters) / delta;
+
+      return { elevMeters, slope, type: seg.type };
+    }
+
+    function getRoadCurveAt(d) {
+      if (state.roadMode !== 'CURVED' || d <= 0) return 0;
+      ensureCourseBuilt(d);
+      for (let i = 0; i < courseChunks.length; i++) {
+        const c = courseChunks[i];
+        if (d >= c.start && d < c.end) {
+          const u = (d - c.start) / c.len;
+          const env = Math.sin(u * Math.PI);
+          if (c.sCurve) return c.curve * Math.sin(u * Math.PI * 2) * 0.96;
+          return c.curve * env * env;
+        }
+      }
+      return 0;
+    }
+
+    const el = {
+      root: document.getElementById('game-root'),
+      viewport: document.getElementById('viewport-area'),
+      canvas: document.getElementById('road-canvas'),
+      midClusterBar: document.getElementById('mid-cluster-bar'),
+      clusterCanvas: document.getElementById('cluster-canvas'),
+      badgeContainer: document.getElementById('badge-container'),
+      ignitionBtn: document.getElementById('ignition-btn'),
+      roadModeBtn: document.getElementById('road-mode-btn'),
+      camBtn: document.getElementById('cam-btn'),
+      hazardBtn: document.getElementById('hazard-btn'),
+      handbrakeBtn: document.getElementById('handbrake-btn'),
+      hbLabel: document.getElementById('hb-label'),
+      engineBadge: document.getElementById('engine-badge'),
+      engineText: document.getElementById('engine-text'),
+      distanceText: document.getElementById('distance-text'),
+      timerText: document.getElementById('timer-text'),
+      pedalClutch: document.getElementById('pedal-clutch'),
+      pedalBrake: document.getElementById('pedal-brake'),
+      pedalGas: document.getElementById('pedal-gas'),
+      fillClutch: document.getElementById('fill-clutch'),
+      fillBrake: document.getElementById('fill-brake'),
+      fillGas: document.getElementById('fill-gas'),
+      markerClutch: document.getElementById('marker-clutch'),
+      markerBrake: document.getElementById('marker-brake'),
+      markerGas: document.getElementById('marker-gas'),
+      pctClutch: document.getElementById('pct-clutch'),
+      pctBrake: document.getElementById('pct-brake'),
+      pctGas: document.getElementById('pct-gas'),
+      shifterGate: document.getElementById('shifter-gate'),
+      knobAssembly: document.getElementById('knob-assembly'),
+      knobCapText: document.getElementById('knob-cap-text')
+    };
+
+    const gearHitButtons = Array.from(document.querySelectorAll('.gear-slot-hit'));
+
+    // =========================================================================
+    // 2. Clean Cross-Plane V8 Web Audio Engine (v84)
+    // =========================================================================
+    const V8_AUDIO = {
+      idleLfoMaxRpm: 1250,
+      lowShelfFreq: 58,
+      lowShelfGainDb: 8.5,
+      baritoneFreq: 135,
+      baritoneGainDb: 3.8,
+      baritoneQ: 0.85,
+      midScoopFreq: 480,
+      midScoopGainDb: -3.0,
+      highCutFreq: 1450,
+      highCutGainDb: -9.5,
+      lpfIdleHz: 360,
+      lpfMaxHz: 1480,
+      subHarmonicMix: 1.45,
+      fundamentalMix: 0.50
+    };
+
+    class CarAudio {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.isBackgrounded = false;
+        this.masterGain = null;
+        this.relayGain = null;
+        this.tickBuffer = null;
+        this.tockBuffer = null;
+        this.engineGain = null;
+        this.compressor = null;
+        this.lowShelf = null;
+        this.baritonePeak = null;
+        this.midScoop = null;
+        this.highCut = null;
+        this.subOsc = null;
+        this.subGain = null;
+        this.mainOsc = null;
+        this.octaveOsc = null;
+        this.octaveGain = null;
+        this.tigerOsc = null;
+        this.tigerGain = null;
+        this.burbleLfo = null;
+        this.burbleLfoGain = null;
+        this.burblePulseOsc = null;
+        this.burblePulseGain = null;
+        this.lowFilter = null;
+        this.noiseFilter = null;
+        this.noiseGain = null;
+        this.screechFilter = null;
+        this.screechGain = null;
+        this.shaper = null;
+        this.brownNoiseBuf = null;
+        this.whiteNoiseBuf = null;
+      }
+
+      createRelayBuffer(isOnEdge) {
+        const sr = this.ctx.sampleRate;
+        const dur = 0.036;
+        const len = Math.max(1, Math.floor(sr * dur));
+        const buf = this.ctx.createBuffer(1, len, sr);
+        const data = buf.getChannelData(0);
+        const startHz = isOnEdge ? 1140 : 860;
+        const endHz = isOnEdge ? 310 : 230;
+        const toneAmp = isOnEdge ? 0.58 : 0.44;
+        const noiseAmp = isOnEdge ? 0.52 : 0.36;
+        let phase = 0;
+        for (let i = 0; i < len; i++) {
+          const t = i / sr;
+          const env = Math.exp(-t * 140);
+          const snapEnv = Math.exp(-t * 240);
+          const freq = endHz + (startHz - endHz) * Math.exp(-t * 95);
+          phase += (2 * Math.PI * freq) / sr;
+          const tri = (2 / Math.PI) * Math.asin(Math.sin(phase));
+          const noise = (Math.random() * 2 - 1) * snapEnv;
+          data[i] = Math.max(-0.98, Math.min(0.98, tri * toneAmp * env + noise * noiseAmp));
+        }
+        return buf;
+      }
+
+      makeWarmSatCurve(drive = 4.5) {
+        const samples = 512;
+        const curve = new Float32Array(samples);
+        for (let i = 0; i < samples; i++) {
+          const x = (i * 2) / samples - 1;
+          const asym = x + 0.03 * x * x;
+          curve[i] = Math.tanh(asym * (1 + drive * 0.04));
+        }
+        return curve;
+      }
+
+      createBrownNoiseBuffer() {
+        const bufferSize = this.ctx.sampleRate * 2;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        let lastOut = 0.0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          data[i] = (lastOut + 0.02 * white) / 1.02;
+          lastOut = data[i];
+          data[i] *= 2.2;
+        }
+        return buffer;
+      }
+
+      createWhiteNoiseBuffer() {
+        const bufferSize = this.ctx.sampleRate;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        return buffer;
+      }
+
+      init() {
+        if (this.ctx) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+          this.brownNoiseBuf = this.createBrownNoiseBuffer();
+          this.whiteNoiseBuf = this.createWhiteNoiseBuffer();
+
+          this.tickBuffer = this.createRelayBuffer(true);
+          this.tockBuffer = this.createRelayBuffer(false);
+          this.relayGain = this.ctx.createGain();
+          this.relayGain.gain.value = 0.90;
+          this.relayGain.connect(this.ctx.destination);
+
+          this.compressor = this.ctx.createDynamicsCompressor();
+          this.compressor.threshold.value = -16;
+          this.compressor.knee.value = 24;
+          this.compressor.ratio.value = 4.0;
+          this.compressor.attack.value = 0.008;
+          this.compressor.release.value = 0.14;
+
+          this.lowShelf = this.ctx.createBiquadFilter();
+          this.lowShelf.type = 'lowshelf';
+          this.lowShelf.frequency.value = V8_AUDIO.lowShelfFreq;
+          this.lowShelf.gain.value = V8_AUDIO.lowShelfGainDb;
+
+          this.baritonePeak = this.ctx.createBiquadFilter();
+          this.baritonePeak.type = 'peaking';
+          this.baritonePeak.frequency.value = V8_AUDIO.baritoneFreq;
+          this.baritonePeak.Q.value = V8_AUDIO.baritoneQ;
+          this.baritonePeak.gain.value = V8_AUDIO.baritoneGainDb;
+
+          this.midScoop = this.ctx.createBiquadFilter();
+          this.midScoop.type = 'peaking';
+          this.midScoop.frequency.value = V8_AUDIO.midScoopFreq;
+          this.midScoop.Q.value = 1.0;
+          this.midScoop.gain.value = V8_AUDIO.midScoopGainDb;
+
+          this.highCut = this.ctx.createBiquadFilter();
+          this.highCut.type = 'highshelf';
+          this.highCut.frequency.value = V8_AUDIO.highCutFreq;
+          this.highCut.gain.value = V8_AUDIO.highCutGainDb;
+
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = 2.65;
+
+          this.engineGain = this.ctx.createGain();
+          this.engineGain.gain.value = 0;
+
+          this.shaper = this.ctx.createWaveShaper();
+          this.shaper.curve = this.makeWarmSatCurve(4.5);
+
+          this.lowFilter = this.ctx.createBiquadFilter();
+          this.lowFilter.type = 'lowpass';
+          this.lowFilter.frequency.value = V8_AUDIO.lpfIdleHz;
+          this.lowFilter.Q.value = 0.58;
+
+          this.subOsc = this.ctx.createOscillator();
+          this.subOsc.type = 'sine';
+          this.mainOsc = this.ctx.createOscillator();
+          this.mainOsc.type = 'sawtooth';
+          this.octaveOsc = this.ctx.createOscillator();
+          this.octaveOsc.type = 'triangle';
+          this.tigerOsc = this.ctx.createOscillator();
+          this.tigerOsc.type = 'sawtooth';
+
+          this.subGain = this.ctx.createGain();
+          this.subGain.gain.value = V8_AUDIO.subHarmonicMix;
+          const mainG = this.ctx.createGain();
+          mainG.gain.value = V8_AUDIO.fundamentalMix;
+          this.octaveGain = this.ctx.createGain();
+          this.octaveGain.gain.value = 0.08;
+          this.tigerGain = this.ctx.createGain();
+          this.tigerGain.gain.value = 0.14;
+
+          this.burbleLfo = this.ctx.createOscillator();
+          this.burbleLfo.type = 'sine';
+          this.burbleLfo.frequency.value = 4.8;
+          this.burbleLfoGain = this.ctx.createGain();
+          this.burbleLfoGain.gain.value = 0.22;
+
+          this.burblePulseOsc = this.ctx.createOscillator();
+          this.burblePulseOsc.type = 'sine';
+          this.burblePulseOsc.frequency.value = 2.5;
+          this.burblePulseGain = this.ctx.createGain();
+          this.burblePulseGain.gain.value = 34;
+
+          this.burbleLfo.connect(this.burbleLfoGain);
+          this.burbleLfoGain.connect(this.engineGain.gain);
+          this.burblePulseOsc.connect(this.burblePulseGain);
+          this.burblePulseGain.connect(this.lowFilter.frequency);
+
+          this.subOsc.connect(this.subGain); this.subGain.connect(this.shaper);
+          this.mainOsc.connect(mainG); mainG.connect(this.shaper);
+          this.octaveOsc.connect(this.octaveGain); this.octaveGain.connect(this.shaper);
+          this.tigerOsc.connect(this.tigerGain); this.tigerGain.connect(this.shaper);
+
+          const noiseSrc = this.ctx.createBufferSource();
+          noiseSrc.buffer = this.brownNoiseBuf;
+          noiseSrc.loop = true;
+          this.noiseFilter = this.ctx.createBiquadFilter();
+          this.noiseFilter.type = 'lowpass';
+          this.noiseFilter.frequency.value = 150;
+          this.noiseFilter.Q.value = 0.55;
+          this.noiseGain = this.ctx.createGain();
+          this.noiseGain.gain.value = 0.045;
+          noiseSrc.connect(this.noiseFilter);
+          this.noiseFilter.connect(this.noiseGain);
+          this.noiseGain.connect(this.engineGain);
+
+          const screechSrc = this.ctx.createBufferSource();
+          screechSrc.buffer = this.whiteNoiseBuf;
+          screechSrc.loop = true;
+          this.screechFilter = this.ctx.createBiquadFilter();
+          this.screechFilter.type = 'bandpass';
+          this.screechFilter.frequency.value = 1480;
+          this.screechFilter.Q.value = 7.5;
+          this.screechGain = this.ctx.createGain();
+          this.screechGain.gain.value = 0;
+          screechSrc.connect(this.screechFilter);
+          this.screechFilter.connect(this.screechGain);
+          this.screechGain.connect(this.masterGain);
+
+          this.shaper.connect(this.lowFilter);
+          this.lowFilter.connect(this.engineGain);
+          this.engineGain.connect(this.lowShelf);
+          this.lowShelf.connect(this.baritonePeak);
+          this.baritonePeak.connect(this.midScoop);
+          this.midScoop.connect(this.highCut);
+          this.highCut.connect(this.compressor);
+          this.compressor.connect(this.masterGain);
+          this.masterGain.connect(this.ctx.destination);
+
+          this.subOsc.start();
+          this.mainOsc.start();
+          this.octaveOsc.start();
+          this.tigerOsc.start();
+          this.burbleLfo.start();
+          this.burblePulseOsc.start();
+          noiseSrc.start();
+          screechSrc.start();
+        } catch (err) {
+          this.ctx = null;
+        }
+      }
+
+      ensureReady() {
+        try {
+          if (this.isBackgrounded) return false;
+          if (!this.ctx) this.init();
+          if (!this.ctx) return false;
+          if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+          return true;
+        } catch (err) {
+          return false;
+        }
+      }
+
+      suspendForBackground() {
+        try {
+          this.isBackgrounded = true;
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          if (this.masterGain && this.masterGain.gain) {
+            this.masterGain.gain.cancelScheduledValues(now);
+            this.masterGain.gain.setTargetAtTime(0, now, 0.01);
+          }
+          if (this.relayGain && this.relayGain.gain) {
+            this.relayGain.gain.cancelScheduledValues(now);
+            this.relayGain.gain.setTargetAtTime(0, now, 0.01);
+          }
+          if (this.screechGain && this.screechGain.gain) {
+            this.screechGain.gain.cancelScheduledValues(now);
+            this.screechGain.gain.setTargetAtTime(0, now, 0.01);
+          }
+          if (this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
+        } catch (err) {}
+      }
+
+      resumeFromBackground() {
+        try {
+          this.isBackgrounded = false;
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const shouldBeActive =
+            state.engineState === 'RUNNING' ||
+            state.engineState === 'STOPPING' ||
+            (state.hazardOn && state.cameraMode === 'COCKPIT' && state.engineState === 'OFF');
+
+          if (this.masterGain && this.masterGain.gain) {
+            this.masterGain.gain.cancelScheduledValues(now);
+            this.masterGain.gain.setTargetAtTime(2.65, now, 0.025);
+          }
+          if (this.relayGain && this.relayGain.gain) {
+            this.relayGain.gain.cancelScheduledValues(now);
+            this.relayGain.gain.setTargetAtTime(0.90, now, 0.025);
+          }
+          if (shouldBeActive && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        } catch (err) {}
+      }
+
+      playHazardRelay(isOnEdge) {
+        try {
+          if (this.isBackgrounded) return;
+          if (state.cameraMode !== 'COCKPIT' || state.engineState !== 'OFF') return;
+          if (!this.ensureReady() || !this.relayGain) return;
+          const buf = isOnEdge ? this.tickBuffer : this.tockBuffer;
+          if (!buf) return;
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(this.relayGain);
+          src.start(this.ctx.currentTime);
+        } catch (err) {}
+      }
+
+      playHandbrakeEngage() {
+        try {
+          if (this.isBackgrounded || !this.ensureReady()) return;
+          const now = this.ctx.currentTime;
+          const clicks = [0, 0.036, 0.070, 0.106, 0.145, 0.188];
+          clicks.forEach((delay, idx) => {
+            const pitch = 1480 + idx * 115 + Math.random() * 55;
+            this.playMetalClick(pitch, 0.018, 0.42 + idx * 0.04, delay);
+            const t = now + delay;
+            const tooth = this.ctx.createOscillator();
+            const tg = this.ctx.createGain();
+            tooth.type = 'triangle';
+            tooth.frequency.setValueAtTime(320 + idx * 25, t);
+            tooth.frequency.exponentialRampToValueAtTime(140, t + 0.016);
+            tg.gain.setValueAtTime(0.001, t);
+            tg.gain.linearRampToValueAtTime(0.18 + idx * 0.015, t + 0.002);
+            tg.gain.exponentialRampToValueAtTime(0.001, t + 0.020);
+            tooth.connect(tg);
+            tg.connect(this.relayGain);
+            tooth.start(t);
+            tooth.stop(t + 0.024);
+          });
+        } catch (err) {}
+      }
+
+      playHandbrakeRelease() {
+        try {
+          if (this.isBackgrounded || !this.ensureReady()) return;
+          const t = this.ctx.currentTime;
+          const body = this.ctx.createOscillator();
+          const bg = this.ctx.createGain();
+          body.type = 'sine';
+          body.frequency.setValueAtTime(145, t);
+          body.frequency.exponentialRampToValueAtTime(48, t + 0.075);
+          bg.gain.setValueAtTime(0.001, t);
+          bg.gain.linearRampToValueAtTime(0.62, t + 0.004);
+          bg.gain.exponentialRampToValueAtTime(0.001, t + 0.088);
+          body.connect(bg);
+          bg.connect(this.relayGain);
+          body.start(t);
+          body.stop(t + 0.095);
+          this.playMetalClick(540, 0.022, 0.34, 0.004);
+        } catch (err) {}
+      }
+
+      update(rpm, throttle, activeMode, speedMs = 0, gear = 0, brake = 0) {
+        try {
+          if (!this.ctx || !state.sound || this.isBackgrounded) return;
+          const now = this.ctx.currentTime;
+          const absKmh = Math.abs(speedMs * 3.6);
+
+          if (this.screechGain && this.screechFilter) {
+            if (brake > 0.68 && absKmh > 18) {
+              const brakeNorm = Math.min(1, (brake - 0.68) / 0.32);
+              const spdScale = Math.min(1, (absKmh - 18) / 95);
+              const targetScreechVol = 0.055 * brakeNorm * (0.45 + 0.55 * spdScale);
+              const targetScreechHz = 1240 + spdScale * 680 + brakeNorm * 240;
+              this.screechFilter.frequency.setTargetAtTime(targetScreechHz, now, 0.04);
+              this.screechGain.gain.setTargetAtTime(targetScreechVol, now, 0.035);
+            } else {
+              this.screechGain.gain.setTargetAtTime(0, now, 0.045);
+            }
+          }
+
+          if (!activeMode || rpm < 95) {
+            this.engineGain.gain.setTargetAtTime(0, now, 0.08);
+            this.burbleLfoGain.gain.setTargetAtTime(0, now, 0.05);
+            this.burblePulseGain.gain.setTargetAtTime(0, now, 0.05);
+            return;
+          }
+
+          const speedNorm = Math.max(0, Math.min(1, absKmh / 240));
+          const isHighSpeedNeutral = gear === 0 && absKmh > 15;
+          const rpmNorm = Math.max(0, Math.min(1, (rpm - 720) / 6280));
+          const highRpmTaper = Math.max(0, Math.min(1, (rpm - 2800) / 3800));
+
+          const idleBaseHz = 38 + Math.max(0, Math.min(14, (rpm - 700) * 0.015));
+          const coreHz = activeMode === 'STOPPING'
+            ? Math.max(18, (rpm / 780) * 38)
+            : idleBaseHz + Math.pow(rpmNorm, 0.94) * 86;
+
+          this.subOsc.frequency.setTargetAtTime(Math.max(19, coreHz * 0.5), now, 0.032);
+          this.mainOsc.frequency.setTargetAtTime(coreHz, now, 0.032);
+          this.octaveOsc.frequency.setTargetAtTime(coreHz * 2.0, now, 0.032);
+          this.tigerOsc.frequency.setTargetAtTime(coreHz * 1.5, now, 0.032);
+
+          const subMix = V8_AUDIO.subHarmonicMix * (1 - highRpmTaper * 0.60);
+          this.subGain.gain.setTargetAtTime(Math.max(0.45, subMix), now, 0.06);
+
+          const upperScale = Math.max(0.08, 1 - rpmNorm * 0.72);
+          this.tigerGain.gain.setTargetAtTime(activeMode === 'STOPPING' ? 0.010 : (0.14 + highRpmTaper * 0.05) * upperScale, now, 0.05);
+          this.octaveGain.gain.setTargetAtTime(activeMode === 'STOPPING' ? 0.006 : (0.08 + highRpmTaper * 0.05) * upperScale, now, 0.05);
+
+          const isIdleZone = rpm <= V8_AUDIO.idleLfoMaxRpm && throttle < 0.08;
+          const burbleMix = isHighSpeedNeutral
+            ? 0
+            : (isIdleZone
+              ? 1
+              : Math.max(0, 1 - (rpm - V8_AUDIO.idleLfoMaxRpm) / 850) * (1 - Math.min(1, throttle * 3.5)));
+
+          this.burbleLfo.frequency.setTargetAtTime(4.8, now, 0.07);
+          this.burbleLfoGain.gain.setTargetAtTime(activeMode === 'STOPPING' ? 0.04 : 0.22 * burbleMix, now, 0.05);
+          this.burblePulseOsc.frequency.setTargetAtTime(2.5, now, 0.07);
+          this.burblePulseGain.gain.setTargetAtTime(activeMode === 'STOPPING' ? 10 : 34 * burbleMix, now, 0.05);
+
+          const targetLpf = activeMode === 'STOPPING'
+            ? Math.max(110, 275 * Math.min(1, rpm / 780))
+            : V8_AUDIO.lpfIdleHz + (V8_AUDIO.lpfMaxHz - V8_AUDIO.lpfIdleHz) * Math.pow(rpmNorm, 0.80) + (isHighSpeedNeutral ? speedNorm * 220 : 0);
+          this.lowFilter.frequency.setTargetAtTime(Math.min(1480, targetLpf + throttle * 55), now, 0.05);
+
+          const dynamicLowShelfDb = V8_AUDIO.lowShelfGainDb - highRpmTaper * 4.8;
+          this.lowShelf.frequency.setTargetAtTime(V8_AUDIO.lowShelfFreq, now, 0.08);
+          this.lowShelf.gain.setTargetAtTime(dynamicLowShelfDb, now, 0.08);
+          this.baritonePeak.frequency.setTargetAtTime(V8_AUDIO.baritoneFreq, now, 0.08);
+          this.baritonePeak.gain.setTargetAtTime(V8_AUDIO.baritoneGainDb, now, 0.08);
+          this.midScoop.frequency.setTargetAtTime(V8_AUDIO.midScoopFreq, now, 0.08);
+          this.midScoop.gain.setTargetAtTime(V8_AUDIO.midScoopGainDb, now, 0.08);
+          this.highCut.frequency.setTargetAtTime(V8_AUDIO.highCutFreq, now, 0.08);
+          this.highCut.gain.setTargetAtTime(V8_AUDIO.highCutGainDb + highRpmTaper * 1.8, now, 0.08);
+
+          const roadNoiseFloor = isHighSpeedNeutral ? (0.04 + speedNorm * 0.07) : (speedNorm * 0.02);
+          this.noiseFilter.frequency.setTargetAtTime(Math.min(340, 145 + rpmNorm * 130 + throttle * 45 + speedNorm * 150), now, 0.06);
+          this.noiseGain.gain.setTargetAtTime(Math.min(0.11, 0.045 + rpmNorm * 0.015 + throttle * 0.025 + roadNoiseFloor), now, 0.06);
+
+          const stoppingFade = activeMode === 'STOPPING' ? Math.max(0, Math.min(1, rpm / 760)) : 1;
+          const neutralFloor = isHighSpeedNeutral ? (0.34 + speedNorm * 0.22) : 0;
+          const vol = Math.max(neutralFloor, (0.50 + rpmNorm * 0.15 + throttle * 0.09) * stoppingFade);
+          this.engineGain.gain.setTargetAtTime(vol, now, 0.045);
+        } catch (err) {}
+      }
+
+      playExhaustPop(intensity = 1.0) {
+        try {
+          if (this.isBackgrounded || !this.ensureReady() || !this.whiteNoiseBuf) return;
+          const now = this.ctx.currentTime;
+
+          const thump = this.ctx.createOscillator();
+          const thumpG = this.ctx.createGain();
+          const basePitch = 84 + Math.random() * 58;
+          thump.type = Math.random() < 0.65 ? 'sine' : 'triangle';
+          thump.frequency.setValueAtTime(basePitch, now);
+          thump.frequency.exponentialRampToValueAtTime(24, now + 0.09 + Math.random() * 0.04);
+
+          const thumpVol = Math.min(1.05, (0.70 + Math.random() * 0.30) * intensity);
+          thumpG.gain.setValueAtTime(0.001, now);
+          thumpG.gain.linearRampToValueAtTime(thumpVol, now + 0.004);
+          thumpG.gain.exponentialRampToValueAtTime(0.001, now + 0.12 + Math.random() * 0.05);
+
+          thump.connect(thumpG);
+          thumpG.connect(this.compressor);
+          thump.start(now);
+          thump.stop(now + 0.19);
+
+          const crack = this.ctx.createBufferSource();
+          crack.buffer = this.whiteNoiseBuf;
+          const offset = Math.random() * 0.45;
+          const dur = 0.055 + Math.random() * 0.075;
+          const filt = this.ctx.createBiquadFilter();
+          filt.type = 'bandpass';
+          filt.frequency.setValueAtTime(520 + Math.random() * 780, now);
+          filt.Q.setValueAtTime(1.1 + Math.random() * 1.1, now);
+
+          const crackG = this.ctx.createGain();
+          const crackVol = Math.min(0.88, (0.52 + Math.random() * 0.32) * intensity);
+          crackG.gain.setValueAtTime(0.001, now);
+          crackG.gain.linearRampToValueAtTime(crackVol, now + 0.003);
+          crackG.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+          crack.connect(filt);
+          filt.connect(crackG);
+          crackG.connect(this.compressor);
+          crack.start(now, offset, dur + 0.02);
+        } catch (err) {}
+      }
+
+      playTone(freq, dur, type = 'sine', vol = 0.22, delay = 0, endFreq = null) {
+        try {
+          if (this.isBackgrounded || !this.ensureReady()) return;
+          const t = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, t);
+          if (endFreq !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(18, endFreq), t + dur);
+          g.gain.setValueAtTime(vol, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          osc.connect(g);
+          osc.connect(this.compressor);
+          osc.start(t);
+          osc.stop(t + dur);
+        } catch (err) {}
+      }
+
+      playMetalClick(freq = 1400, dur = 0.024, vol = 0.32, delay = 0) {
+        try {
+          if (this.isBackgrounded || !this.ensureReady()) return;
+          const t = this.ctx.currentTime + delay;
+          const bufLen = Math.floor(this.ctx.sampleRate * dur);
+          const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+          const d = buf.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.25));
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(freq, t);
+          bp.Q.setValueAtTime(3.2, t);
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(vol, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          src.connect(bp);
+          bp.connect(g);
+          g.connect(this.masterGain);
+          src.start(t);
+        } catch (err) {}
+      }
+
+      playGrind() {
+        try {
+          if (this.isBackgrounded || !this.ensureReady()) return;
+          const bufferSize = this.ctx.sampleRate * 0.22;
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.sin(i * 0.14);
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+          const band = this.ctx.createBiquadFilter();
+          band.type = 'bandpass';
+          band.frequency.value = 950;
+          band.Q.value = 4.5;
+          const g = this.ctx.createGain();
+          g.gain.value = 0.45;
+          noise.connect(band);
+          band.connect(g);
+          g.connect(this.masterGain);
+          noise.start();
+        } catch (err) {}
+      }
+
+      playShiftOut() {
+        this.playTone(165, 0.045, 'triangle', 0.50, 0, 70);
+        this.playMetalClick(1120, 0.022, 0.42, 0);
+      }
+
+      playGateCross() {
+        try {
+          if (this.isBackgrounded || !this.ensureReady()) return;
+          const t = this.ctx.currentTime;
+          const notch = this.ctx.createOscillator();
+          const notchG = this.ctx.createGain();
+          notch.type = 'triangle';
+          notch.frequency.setValueAtTime(115, t);
+          notch.frequency.exponentialRampToValueAtTime(48, t + 0.052);
+          notchG.gain.setValueAtTime(0.001, t);
+          notchG.gain.linearRampToValueAtTime(0.76, t + 0.003);
+          notchG.gain.exponentialRampToValueAtTime(0.001, t + 0.056);
+          notch.connect(notchG);
+          notchG.connect(this.masterGain);
+          notch.start(t);
+          notch.stop(t + 0.062);
+          this.playMetalClick(720, 0.020, 0.62, 0.002);
+        } catch (err) {}
+      }
+
+      playShiftIn() {
+        try {
+          if (this.isBackgrounded || !this.ensureReady()) return;
+          const t = this.ctx.currentTime;
+          const clunk = this.ctx.createOscillator();
+          const clunkG = this.ctx.createGain();
+          clunk.type = 'triangle';
+          clunk.frequency.setValueAtTime(150, t);
+          clunk.frequency.exponentialRampToValueAtTime(46, t + 0.075);
+          clunkG.gain.setValueAtTime(0.001, t);
+          clunkG.gain.linearRampToValueAtTime(0.98, t + 0.004);
+          clunkG.gain.exponentialRampToValueAtTime(0.001, t + 0.080);
+          clunk.connect(clunkG);
+          clunkG.connect(this.masterGain);
+          clunk.start(t);
+          clunk.stop(t + 0.086);
+
+          const sub = this.ctx.createOscillator();
+          const subG = this.ctx.createGain();
+          sub.type = 'sine';
+          sub.frequency.setValueAtTime(125, t);
+          sub.frequency.exponentialRampToValueAtTime(42, t + 0.068);
+          subG.gain.setValueAtTime(0.001, t);
+          subG.gain.linearRampToValueAtTime(0.88, t + 0.003);
+          subG.gain.exponentialRampToValueAtTime(0.001, t + 0.072);
+          sub.connect(subG);
+          subG.connect(this.masterGain);
+          sub.start(t);
+          sub.stop(t + 0.078);
+
+          this.playMetalClick(1020, 0.028, 0.85, 0.003);
+        } catch (err) {}
+      }
+
+      playDetentClick() {
+        try {
+          if (this.isBackgrounded || !this.ensureReady()) return;
+          const t = this.ctx.currentTime;
+          const body = this.ctx.createOscillator();
+          const bodyG = this.ctx.createGain();
+          body.type = 'triangle';
+          body.frequency.setValueAtTime(240, t);
+          body.frequency.exponentialRampToValueAtTime(95, t + 0.032);
+          bodyG.gain.setValueAtTime(0.001, t);
+          bodyG.gain.linearRampToValueAtTime(0.62, t + 0.002);
+          bodyG.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
+          body.connect(bodyG);
+          bodyG.connect(this.masterGain);
+          body.start(t);
+          body.stop(t + 0.040);
+          this.playMetalClick(1380, 0.020, 0.58, 0);
+        } catch (err) {}
+      }
+
+      playShutdownSequence() {
+        try {
+          if (this.isBackgrounded || !this.ensureReady()) return;
+          const now = this.ctx.currentTime;
+          const mainOsc = this.ctx.createOscillator();
+          const mainLpf = this.ctx.createBiquadFilter();
+          const mainG = this.ctx.createGain();
+          mainOsc.type = 'sawtooth';
+          mainLpf.type = 'lowpass';
+          mainLpf.frequency.setValueAtTime(340, now);
+          mainLpf.frequency.exponentialRampToValueAtTime(88, now + 0.64);
+          mainOsc.frequency.setValueAtTime(98, now);
+          mainOsc.frequency.exponentialRampToValueAtTime(24, now + 0.64);
+          mainG.gain.setValueAtTime(0.42, now);
+          mainG.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+          mainOsc.connect(mainLpf);
+          mainLpf.connect(mainG);
+          mainG.connect(this.compressor);
+          mainOsc.start(now);
+          mainOsc.stop(now + 0.70);
+
+          const beats = [
+            { delay: 0.08, startHz: 78, endHz: 32, dur: 0.14, vol: 0.56 },
+            { delay: 0.26, startHz: 62, endHz: 26, dur: 0.17, vol: 0.48 },
+            { delay: 0.47, startHz: 48, endHz: 21, dur: 0.20, vol: 0.36 }
+          ];
+          beats.forEach(b => {
+            const t0 = now + b.delay;
+            const bo = this.ctx.createOscillator();
+            const bg = this.ctx.createGain();
+            bo.type = 'triangle';
+            bo.frequency.setValueAtTime(b.startHz, t0);
+            bo.frequency.exponentialRampToValueAtTime(b.endHz, t0 + b.dur);
+            bg.gain.setValueAtTime(0.001, t0);
+            bg.gain.linearRampToValueAtTime(b.vol, t0 + 0.018);
+            bg.gain.exponentialRampToValueAtTime(0.001, t0 + b.dur);
+            bo.connect(bg);
+            bg.connect(this.compressor);
+            bo.start(t0);
+            bo.stop(t0 + b.dur + 0.02);
+          });
+
+          if (this.brownNoiseBuf) {
+            const cough = this.ctx.createBufferSource();
+            cough.buffer = this.brownNoiseBuf;
+            const bp = this.ctx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(240, now + 0.10);
+            bp.frequency.exponentialRampToValueAtTime(110, now + 0.62);
+            bp.Q.setValueAtTime(1.2, now + 0.10);
+            const cg = this.ctx.createGain();
+            cg.gain.setValueAtTime(0.001, now + 0.06);
+            cg.gain.linearRampToValueAtTime(0.28, now + 0.16);
+            cg.gain.exponentialRampToValueAtTime(0.001, now + 0.66);
+            cough.connect(bp);
+            bp.connect(cg);
+            cg.connect(this.compressor);
+            cough.start(now + 0.06);
+            cough.stop(now + 0.68);
+          }
+        } catch (err) {}
+      }
+
+      playIgnitionOn() {
+        try {
+          if (this.isBackgrounded || !this.ensureReady()) return;
+          const now = this.ctx.currentTime;
+          const pulses = 4;
+          const step = 0.145;
+          for (let i = 0; i < pulses; i++) {
+            const t0 = now + i * step;
+            const o = this.ctx.createOscillator();
+            const f = this.ctx.createBiquadFilter();
+            const g = this.ctx.createGain();
+            o.type = 'triangle';
+            f.type = 'lowpass';
+            f.frequency.setValueAtTime(420, t0);
+            f.Q.setValueAtTime(0.9, t0);
+            o.frequency.setValueAtTime(124 + i * 8, t0);
+            o.frequency.exponentialRampToValueAtTime(215 + i * 10, t0 + step * 0.58);
+            o.frequency.exponentialRampToValueAtTime(118, t0 + step * 0.94);
+            g.gain.setValueAtTime(0.001, t0);
+            g.gain.linearRampToValueAtTime(0.40, t0 + 0.025);
+            g.gain.exponentialRampToValueAtTime(0.03, t0 + step * 0.94);
+            o.connect(f); f.connect(g); g.connect(this.compressor);
+            o.start(t0); o.stop(t0 + step);
+          }
+          const fireT = now + pulses * step - 0.04;
+          const barkSaw = this.ctx.createOscillator();
+          const barkLpf = this.ctx.createBiquadFilter();
+          const barkG = this.ctx.createGain();
+          barkSaw.type = 'sawtooth';
+          barkLpf.type = 'lowpass';
+          barkLpf.frequency.setValueAtTime(680, fireT);
+          barkLpf.frequency.exponentialRampToValueAtTime(310, fireT + 0.62);
+          barkSaw.frequency.setValueAtTime(52, fireT);
+          barkSaw.frequency.exponentialRampToValueAtTime(155, fireT + 0.14);
+          barkSaw.frequency.exponentialRampToValueAtTime(72, fireT + 0.56);
+          barkG.gain.setValueAtTime(0.001, fireT);
+          barkG.gain.linearRampToValueAtTime(0.68, fireT + 0.04);
+          barkG.gain.exponentialRampToValueAtTime(0.001, fireT + 0.66);
+          barkSaw.connect(barkLpf); barkLpf.connect(barkG); barkG.connect(this.compressor);
+          barkSaw.start(fireT); barkSaw.stop(fireT + 0.68);
+        } catch (err) {}
+      }
+
+      playRevMatch(isPerfect) {
+        if (isPerfect) {
+          this.playTone(587.33, 0.09, 'sine', 0.22);
+          this.playTone(880, 0.16, 'sine', 0.24, 0.08);
+        } else {
+          this.playTone(523.25, 0.1, 'sine', 0.19);
+        }
+      }
+    }
+
+    const audio = new CarAudio();
+
+    const unlockAudioOnce = () => {
+      if (document.visibilityState === 'visible' && !document.hidden) audio.resumeFromBackground();
+      audio.ensureReady();
+    };
+    window.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
+    window.addEventListener('click', unlockAudioOnce, { passive: true });
+    window.addEventListener('keydown', unlockAudioOnce, { passive: true });
+
+    function handleLifecycleVisibility() {
+      const hidden = document.hidden || document.visibilityState === 'hidden';
+      if (hidden) audio.suspendForBackground();
+      else audio.resumeFromBackground();
+    }
+    document.addEventListener('visibilitychange', handleLifecycleVisibility);
+    window.addEventListener('pagehide', () => audio.suspendForBackground());
+    window.addEventListener('blur', () => audio.suspendForBackground());
+    window.addEventListener('freeze', () => audio.suspendForBackground());
+    window.addEventListener('pageshow', () => {
+      if (!document.hidden && document.visibilityState !== 'hidden') audio.resumeFromBackground();
+      resizeCanvas();
+    });
+    window.addEventListener('focus', () => {
+      if (!document.hidden && document.visibilityState !== 'hidden') audio.resumeFromBackground();
+      resizeCanvas();
+    });
+
+    // =========================================================================
+    // 3. Carbon Fiber H-Pattern Shifter & Handbrake Control
+    // =========================================================================
+    const GATE_COLS = [0.19, 0.50, 0.81];
+    const GATE_Y_TOP = 0.19, GATE_Y_MID = 0.50, GATE_Y_BOT = 0.81;
+    const GEAR_POS = {
+      '1': { x: 0.19, y: GATE_Y_TOP, label: '1' },
+      '3': { x: 0.50, y: GATE_Y_TOP, label: '3' },
+      '5': { x: 0.81, y: GATE_Y_TOP, label: '5' },
+      '0': { x: 0.50, y: GATE_Y_MID, label: 'N' },
+      '2': { x: 0.19, y: GATE_Y_BOT, label: '2' },
+      '4': { x: 0.50, y: GATE_Y_BOT, label: '4' },
+      '-1': { x: 0.81, y: GATE_Y_BOT, label: 'R' }
+    };
+
+    function clearShiftTimers() {
+      state.shiftAnimTimers.forEach(t => clearTimeout(t));
+      state.shiftAnimTimers = [];
+      state.isShiftAnimating = false;
+    }
+
+    function clearShutdownShudders() {
+      state.shutdownShudderTimers.forEach(t => clearTimeout(t));
+      state.shutdownShudderTimers = [];
+    }
+
+    function syncKnobVisual(gear, normPos = null, useSpring = false) {
+      const pos = normPos || GEAR_POS[String(gear)] || GEAR_POS['0'];
+      state.shifterDrag.x = pos.x;
+      state.shifterDrag.y = pos.y;
+      el.knobAssembly.classList.toggle('spring-return', useSpring);
+      el.knobAssembly.style.left = `${pos.x * 100}%`;
+      el.knobAssembly.style.top = `${pos.y * 100}%`;
+      const p = GEAR_POS[String(gear)] || GEAR_POS['0'];
+      el.knobCapText.textContent = p.label;
+      el.knobCapText.setAttribute('fill', gear === -1 ? '#fda4af' : '#f8fafc');
+    }
+
+    function updateGearButtonsUI(target) {
+      gearHitButtons.forEach(btn => {
+        const g = parseInt(btn.dataset.gear, 10);
+        const rail = btn.dataset.rail;
+        btn.classList.remove('active', 'active-r');
+        if (g === target && !rail) btn.classList.add(g === -1 ? 'active-r' : 'active');
+        if (target === 0 && rail === 'center') btn.classList.add('active');
+      });
+    }
+
+    function performRailNeutralBounce(targetSide) {
+      clearShiftTimers();
+      state.isShiftAnimating = true;
+      state.shiftSuppressTimer = 0.45;
+      state.popQueue = [];
+      const targetX = targetSide === 'left' ? 0.19 : (targetSide === 'right' ? 0.81 : 0.50);
+      const fromGear = state.gear;
+      const fromPos = GEAR_POS[String(fromGear)] || GEAR_POS['0'];
+
+      const finishToCenterN = () => {
+        audio.playDetentClick();
+        syncKnobVisual(0, GEAR_POS['0'], true);
+        state.shiftAnimTimers.push(setTimeout(() => {
+          el.knobAssembly.classList.remove('spring-return');
+          state.isShiftAnimating = false;
+        }, 230));
+      };
+
+      const commitNeutralAtSide = () => {
+        state.lastGearFrom = fromGear;
+        state.gear = 0;
+        updateGearButtonsUI(0);
+        if (Math.abs(targetX - 0.50) > 0.01) state.shiftAnimTimers.push(setTimeout(finishToCenterN, 95));
+        else state.isShiftAnimating = false;
+      };
+
+      if (fromGear === 0) {
+        if (Math.abs(state.shifterDrag.x - targetX) > 0.02) {
+          audio.playGateCross();
+          syncKnobVisual(0, { x: targetX, y: GATE_Y_MID }, false);
+          state.shiftAnimTimers.push(setTimeout(finishToCenterN, 95));
+        } else finishToCenterN();
+        return;
+      }
+
+      audio.playGateCross();
+      state.lastGearFrom = fromGear;
+      state.gear = 0;
+      updateGearButtonsUI(0);
+      syncKnobVisual(0, { x: fromPos.x, y: GATE_Y_MID }, false);
+      if (Math.abs(fromPos.x - targetX) > 0.02) {
+        state.shiftAnimTimers.push(setTimeout(() => {
+          audio.playGateCross();
+          syncKnobVisual(0, { x: targetX, y: GATE_Y_MID }, false);
+          commitNeutralAtSide();
+        }, 70));
+      } else {
+        state.shiftAnimTimers.push(setTimeout(commitNeutralAtSide, 65));
+      }
+    }
+
+    function clampToHGate(rawX, rawY) {
+      const curX = state.shifterDrag.x;
+      const curY = state.shifterDrag.y;
+      const x = Math.max(0.19, Math.min(0.81, rawX));
+      const y = Math.max(GATE_Y_TOP, Math.min(GATE_Y_BOT, rawY));
+      let nearestCol = GATE_COLS[0];
+      let minDist = Math.abs(x - GATE_COLS[0]);
+      for (let i = 1; i < GATE_COLS.length; i++) {
+        const d = Math.abs(x - GATE_COLS[i]);
+        if (d < minDist) { minDist = d; nearestCol = GATE_COLS[i]; }
+      }
+      let curCol = GATE_COLS[0];
+      let curColDist = Math.abs(curX - GATE_COLS[0]);
+      for (let i = 1; i < GATE_COLS.length; i++) {
+        const d = Math.abs(curX - GATE_COLS[i]);
+        if (d < curColDist) { curColDist = d; curCol = GATE_COLS[i]; }
+      }
+      const inNeutralCorridor = Math.abs(curY - GATE_Y_MID) < 0.125;
+      if (inNeutralCorridor) {
+        if (minDist < 0.115 && Math.abs(y - GATE_Y_MID) > 0.055) return { x: nearestCol, y };
+        return { x, y: GATE_Y_MID };
+      }
+      if (Math.abs(y - GATE_Y_MID) < 0.095 && Math.abs(x - curCol) > 0.045) return { x, y: GATE_Y_MID };
+      return { x: curCol, y };
+    }
+
+    function detectGearAtRail(x, y) {
+      if (y < 0.31) {
+        if (Math.abs(x - 0.19) < 0.125) return 1;
+        if (Math.abs(x - 0.50) < 0.125) return 3;
+        if (Math.abs(x - 0.81) < 0.125) return 5;
+      }
+      if (y > 0.69) {
+        if (Math.abs(x - 0.19) < 0.125) return 2;
+        if (Math.abs(x - 0.50) < 0.125) return 4;
+        if (Math.abs(x - 0.81) < 0.125) return -1;
+      }
+      return 0;
+    }
+
+    function performRhythmicShift(fromGear, targetGear) {
+      clearShiftTimers();
+      state.isShiftAnimating = true;
+      state.shiftSuppressTimer = 0.55;
+      state.popQueue = [];
+      const fromPos = GEAR_POS[String(fromGear)] || GEAR_POS['0'];
+      const toPos = GEAR_POS[String(targetGear)] || GEAR_POS['0'];
+      const sameColumn = Math.abs(fromPos.x - toPos.x) < 0.01;
+      const commitGear = () => {
+        state.lastGearFrom = fromGear;
+        state.gear = targetGear;
+        state.clutchWasDisengaged = true;
+        updateGearButtonsUI(targetGear);
+        syncKnobVisual(targetGear, null, false);
+        audio.playShiftIn();
+        state.chassisVelY += 34;
+        state.isShiftAnimating = false;
+      };
+      if (fromGear === 0) {
+        audio.playShiftOut();
+        if (!sameColumn) {
+          audio.playGateCross();
+          syncKnobVisual(0, { x: toPos.x, y: GATE_Y_MID }, false);
+        }
+        state.shiftAnimTimers.push(setTimeout(commitGear, 65));
+        return;
+      }
+      if (targetGear === 0) { performRailNeutralBounce('center'); return; }
+      audio.playGateCross();
+      syncKnobVisual(0, { x: fromPos.x, y: GATE_Y_MID }, false);
+      if (sameColumn) state.shiftAnimTimers.push(setTimeout(commitGear, 72));
+      else {
+        state.shiftAnimTimers.push(setTimeout(() => {
+          audio.playGateCross();
+          syncKnobVisual(0, { x: toPos.x, y: GATE_Y_MID }, false);
+          state.shiftAnimTimers.push(setTimeout(commitGear, 68));
+        }, 68));
+      }
+    }
+
+    function showBadge(title, subtitle = '', type = 'info') {
+      const div = document.createElement('div');
+      div.className = `badge ${type}`;
+      div.innerHTML = `<div class="badge-title">${title}</div>` + (subtitle ? `<div class="badge-sub">${subtitle}</div>` : '');
+      el.badgeContainer.innerHTML = '';
+      el.badgeContainer.appendChild(div);
+      setTimeout(() => { if (div.parentNode) div.remove(); }, 1450);
+    }
+
+    function shakeScreen() {
+      el.viewport.classList.remove('shake-active');
+      void el.viewport.offsetWidth;
+      el.viewport.classList.add('shake-active');
+    }
+
+    function updateEngineBadge() {
+      if (state.engineState === 'RUNNING') {
+        el.engineBadge.className = 'pill on';
+        el.engineText.textContent = 'ON';
+        if (el.ignitionBtn) el.ignitionBtn.classList.add('running');
+      } else if (state.engineState === 'STOPPING') {
+        el.engineBadge.className = 'pill stopping';
+        el.engineText.textContent = 'OFF…';
+        if (el.ignitionBtn) el.ignitionBtn.classList.remove('running');
+      } else {
+        el.engineBadge.className = 'pill off';
+        el.engineText.textContent = 'OFF';
+        if (el.ignitionBtn) el.ignitionBtn.classList.remove('running');
+      }
+    }
+
+    function triggerShutdownSequence(reason = 'manual') {
+      clearShutdownShudders();
+      state.engineState = 'STOPPING';
+      state.crankTimer = 0;
+      state.lugTimer = 0;
+      state.biteHoldTime = 0;
+      state.launchPrimed = false;
+      state.shutdownTimer = SPECS.shutdownDuration;
+      state.shutdownStartRpm = Math.max(520, state.rpm);
+      state.popQueue = [];
+      updateEngineBadge();
+      audio.playShutdownSequence();
+      state.chassisVelY += 46;
+      state.shutdownShudderTimers.push(setTimeout(() => {
+        state.chassisVelY -= 30;
+        spawnExhaustPuff(Math.floor(Math.random() * 2), 0.35, true);
+      }, 170));
+      state.shutdownShudderTimers.push(setTimeout(() => {
+        state.chassisVelY += 22;
+        spawnExhaustPuff(2 + Math.floor(Math.random() * 2), 0.30, true);
+      }, 360));
+      state.shutdownShudderTimers.push(setTimeout(() => {
+        spawnExhaustPuff(Math.floor(Math.random() * 4), 0.22, false);
+      }, 520));
+      if (reason === 'manual') showBadge('시동 꺼짐', '', 'info');
+      else { shakeScreen(); showBadge('시동 정지', '', 'danger'); }
+    }
+
+    function toggleIgnition() {
+      audio.ensureReady();
+      if (state.engineState === 'RUNNING') triggerShutdownSequence('manual');
+      else if (state.engineState === 'STOPPING') return;
+      else {
+        if (state.gear !== 0 && state.clutch < 0.65) {
+          showBadge('시동 제한', '', 'shock');
+          return;
+        }
+        clearShutdownShudders();
+        state.engineState = 'RUNNING';
+        state.crankTimer = 0.72;
+        state.lugTimer = 0;
+        state.biteHoldTime = 0;
+        state.launchPrimed = false;
+        state.shutdownTimer = 0;
+        state.rpm = 340;
+        audio.playIgnitionOn();
+        showBadge('시동 켜짐', '', 'perfect');
+        updateEngineBadge();
+      }
+    }
+
+    function toggleRoadMode() {
+      audio.ensureReady();
+      state.roadMode = state.roadMode === 'STRAIGHT' ? 'CURVED' : 'STRAIGHT';
+      const isCurved = state.roadMode === 'CURVED';
+      el.roadModeBtn.textContent = isCurved ? '고갯길' : '직선';
+      el.roadModeBtn.classList.toggle('curved', isCurved);
+      showBadge('주행 모드 변경', '', 'info');
+    }
+
+    function shiftToGear(target, useRhythmicAnim = false) {
+      audio.ensureReady();
+      if (target === state.gear && !state.isShiftAnimating) { syncKnobVisual(target); return; }
+      if (state.clutch < 0.50 && target !== 0) {
+        clearShiftTimers(); audio.playGrind(); shakeScreen(); syncKnobVisual(state.gear);
+        showBadge('변속 거부', '', 'danger');
+        return;
+      }
+      if (target === -1 && state.speedMs > 1.5) {
+        clearShiftTimers(); audio.playGrind(); shakeScreen(); syncKnobVisual(state.gear);
+        showBadge('후진 제한', '', 'danger');
+        return;
+      }
+      if (useRhythmicAnim) performRhythmicShift(state.gear, target);
+      else {
+        clearShiftTimers(); state.shiftSuppressTimer = 0.55; state.popQueue = [];
+        state.lastGearFrom = state.gear; state.gear = target; state.clutchWasDisengaged = true;
+        updateGearButtonsUI(target); syncKnobVisual(target); audio.playShiftIn(); state.chassisVelY += 34;
+      }
+    }
+
+    function toggleHazard() {
+      audio.ensureReady();
+      state.hazardOn = !state.hazardOn;
+      if (state.hazardOn) {
+        state.hazardBlinkOn = true; state.hazardTimer = 0;
+        if (state.cameraMode === 'COCKPIT' && state.engineState === 'OFF') audio.playHazardRelay(true);
+      } else { state.hazardBlinkOn = false; state.hazardTimer = 0; }
+      if (el.hazardBtn) el.hazardBtn.classList.toggle('active', state.hazardOn);
+    }
+
+    function toggleHandbrake() {
+      audio.ensureReady();
+      state.handbrakeOn = !state.handbrakeOn;
+      if (el.handbrakeBtn) el.handbrakeBtn.classList.toggle('engaged', state.handbrakeOn);
+      if (el.hbLabel) el.hbLabel.classList.toggle('engaged', state.handbrakeOn);
+      if (state.handbrakeOn) {
+        audio.playHandbrakeEngage();
+        showBadge('주차 브레이크 체결', '', 'shock');
+      } else {
+        audio.playHandbrakeRelease();
+        showBadge('주차 브레이크 해제', '', 'info');
+      }
+    }
+
+    function bindAbsolutePedal(element, name) {
+      const setFromPointerY = (clientY) => {
+        const rect = element.getBoundingClientRect();
+        state.ptr[name].value = Math.max(0, Math.min(1, 1 - (clientY - rect.top) / rect.height));
+      };
+      element.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); audio.ensureReady(); element.setPointerCapture(e.pointerId);
+        state.ptr[name].active = true; state.ptr[name].id = e.pointerId; setFromPointerY(e.clientY); element.classList.add('active');
+      });
+      element.addEventListener('pointermove', (e) => {
+        if (!state.ptr[name].active || e.pointerId !== state.ptr[name].id) return;
+        e.preventDefault(); setFromPointerY(e.clientY);
+      });
+      const release = (e) => {
+        if (e.pointerId !== state.ptr[name].id) return;
+        state.ptr[name].active = false; state.ptr[name].id = null; state.ptr[name].value = 0; element.classList.remove('active');
+      };
+      element.addEventListener('pointerup', release);
+      element.addEventListener('pointercancel', release);
+    }
+
+    bindAbsolutePedal(el.pedalClutch, 'clutch');
+    bindAbsolutePedal(el.pedalBrake, 'brake');
+    bindAbsolutePedal(el.pedalGas, 'gas');
+
+    gearHitButtons.forEach(btn => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); audio.ensureReady();
+        state.shifterDrag.active = true; state.shifterDrag.id = e.pointerId;
+        state.shifterDrag.startX = e.clientX; state.shifterDrag.startY = e.clientY;
+        state.shifterDrag.moved = false; state.shifterDrag.targetOnTap = parseInt(btn.dataset.gear, 10);
+        state.shifterDrag.railSide = btn.dataset.rail || null; state.shifterDrag.lastNotch = state.gear;
+        el.shifterGate.setPointerCapture(e.pointerId);
+      });
+    });
+
+    el.shifterGate.addEventListener('pointermove', (e) => {
+      if (!state.shifterDrag.active || e.pointerId !== state.shifterDrag.id) return;
+      e.preventDefault();
+      const dx = e.clientX - state.shifterDrag.startX; const dy = e.clientY - state.shifterDrag.startY;
+      if (!state.shifterDrag.moved && Math.hypot(dx, dy) > 8) {
+        state.shifterDrag.moved = true; clearShiftTimers();
+        el.knobAssembly.classList.remove('spring-return'); el.knobAssembly.classList.add('dragging');
+      }
+      if (state.shifterDrag.moved) {
+        const rect = el.shifterGate.getBoundingClientRect();
+        const clamped = clampToHGate((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
+        syncKnobVisual(state.gear, clamped, false);
+        const notchGear = detectGearAtRail(clamped.x, clamped.y);
+        if (notchGear !== state.shifterDrag.lastNotch) {
+          state.shifterDrag.lastNotch = notchGear;
+          if (notchGear === 0) audio.playGateCross(); else audio.playDetentClick();
+        }
+      }
+    });
+
+    const endShifterDrag = (e) => {
+      if (!state.shifterDrag.active || e.pointerId !== state.shifterDrag.id) return;
+      const wasDrag = state.shifterDrag.moved; const tapTarget = state.shifterDrag.targetOnTap;
+      const railSide = state.shifterDrag.railSide; const dragFinalGear = detectGearAtRail(state.shifterDrag.x, state.shifterDrag.y);
+      state.shifterDrag.active = false; state.shifterDrag.id = null; state.shifterDrag.moved = false; state.shifterDrag.railSide = null;
+      el.knobAssembly.classList.remove('dragging');
+      if (wasDrag) { if (dragFinalGear === 0) performRailNeutralBounce('center'); else shiftToGear(dragFinalGear, false); }
+      else { if (tapTarget === 0) performRailNeutralBounce(railSide || 'center'); else shiftToGear(tapTarget, true); }
+    };
+    el.shifterGate.addEventListener('pointerup', endShifterDrag);
+    el.shifterGate.addEventListener('pointercancel', endShifterDrag);
+
+    el.ignitionBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); toggleIgnition(); });
+    el.roadModeBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); toggleRoadMode(); });
+    el.camBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); audio.ensureReady();
+      state.cameraMode = state.cameraMode === 'CHASE' ? 'COCKPIT' : 'CHASE';
+      el.camBtn.textContent = state.cameraMode === 'CHASE' ? '1인칭(실내)' : '3인칭(외부)';
+      resizeCanvas();
+    });
+    if (el.hazardBtn) el.hazardBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); toggleHazard(); });
+    if (el.handbrakeBtn) el.handbrakeBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); toggleHandbrake(); });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown') e.preventDefault();
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') state.keys.gas = true;
+      if (e.code === 'KeyS' || e.code === 'ArrowDown') state.keys.brake = true;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'Space') state.keys.clutch = true;
+      if (!e.repeat) {
+        if (e.code === 'Digit1') shiftToGear(1, true);
+        if (e.code === 'Digit2') shiftToGear(2, true);
+        if (e.code === 'Digit3') shiftToGear(3, true);
+        if (e.code === 'Digit4') shiftToGear(4, true);
+        if (e.code === 'Digit5') shiftToGear(5, true);
+        if (e.code === 'Digit0') performRailNeutralBounce('center');
+        if (e.code === 'KeyR') shiftToGear(-1, true);
+        if (e.code === 'KeyI') toggleIgnition();
+        if (e.code === 'KeyH') toggleHazard();
+        if (e.code === 'KeyP') toggleHandbrake();
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') state.keys.gas = false;
+      if (e.code === 'KeyS' || e.code === 'ArrowDown') state.keys.brake = false;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'Space') state.keys.clutch = false;
+    });
+
+    // =========================================================================
+    // 4. Real-World W211 E55 AMG Physics (v84: Sensitive Launch & Stall Recovery)
+    // =========================================================================
+    function getTorque(rpm) {
+      if (rpm < 400) return 380;
+      if (rpm >= SPECS.fuelCutRpm) return 0;
+      if (rpm < 2650) { const t = (rpm - 400) / (2650 - 400); return 480 + 220 * (t * (2 - t)); }
+      if (rpm <= 4500) return 700;
+      if (rpm <= 6100) { const t = (rpm - 4500) / (6100 - 4500); return 700 - 152 * t; }
+      const t = (rpm - 6100) / (SPECS.fuelCutRpm - 6100);
+      return Math.max(410, 548 - 138 * t);
+    }
+
+    function getWheelRpm(speedMs, gear) {
+      const r = SPECS.gearRatios[String(gear)] || 0;
+      if (r === 0) return 0;
+      return Math.abs((speedMs / (2 * Math.PI * SPECS.wheelRadius)) * r * SPECS.finalDrive * 60);
+    }
+
+    function getClutchEngagement(clutchPedal) {
+      if (clutchPedal <= SPECS.biteLow) return 1;
+      if (clutchPedal >= SPECS.biteHigh) return 0;
+      const t = (SPECS.biteHigh - clutchPedal) / (SPECS.biteHigh - SPECS.biteLow);
+      return Math.pow(t, 0.78) * (t * (3 - 2 * t));
+    }
+
+    function getGasLaunchWeight(gas) {
+      if (gas < 0.08) return 0.9;
+      if (gas < 0.30) return 1.15 + (gas - 0.08) * 2.5;
+      if (gas < 0.55) return 1.70 + (gas - 0.30) * 2.7;
+      return 2.38 + (gas - 0.55) * 2.1;
+    }
+
+    function spawnExhaustPuff(tipIndex, effGas, extraBoost = false) {
+      const tip = EXHAUST_TIPS_LOCAL[tipIndex];
+      const spdNorm = Math.min(1, Math.abs(state.speedMs) / 35);
+      state.puffs.push({
+        x: tip.x + (Math.random() - 0.5) * (extraBoost ? 2.8 : 1.6),
+        y: tip.y + (Math.random() - 0.5) * 0.9,
+        vx: (Math.random() - 0.5) * (extraBoost ? 14 : (5 + effGas * 7)),
+        vy: 10 + effGas * 18 + spdNorm * 18 + (extraBoost ? 8 : 0),
+        size: (extraBoost ? 2.6 : 1.5) + effGas * 1.1,
+        growth: extraBoost ? 11 : (5.5 + effGas * 6.5),
+        life: 1, decay: extraBoost ? 2.9 : (2.7 - effGas * 0.3),
+        alpha: extraBoost ? 0.28 : (0.11 + effGas * 0.13)
+      });
+    }
+
+    function scheduleOverrunPops(rpmAtLift, gasDrop) {
+      if (state.engineState !== 'RUNNING' || state.crankTimer > 0) return;
+      if (rpmAtLift < 1750 || gasDrop < 0.05) return;
+      if (state.shiftSuppressTimer > 0 || state.isShiftAnimating || state.clutch > 0.45) return;
+      if (Math.random() < 0.04) return;
+      const count = 2 + Math.floor(Math.random() * 5);
+      let cursor = 0.11 + Math.random() * 0.14;
+      for (let i = 0; i < count; i++) {
+        const jitter = (i === 1 && Math.random() < 0.55) ? 0.058 : (0.11 + Math.random() * 0.21);
+        cursor += (i === 0 ? 0 : jitter);
+        state.popQueue.push({ t: cursor, strength: 0.88 + Math.random() * 0.32, minRpm: 1350 + i * 75 });
+      }
+    }
+
+    function updatePhysics(dt) {
+      const clampedDt = Math.min(Math.max(0, dt), 0.05);
+
+      if (state.hazardOn) {
+        state.hazardTimer += clampedDt;
+        if (state.hazardTimer >= 0.48) {
+          state.hazardTimer = state.hazardTimer % 0.48;
+          state.hazardBlinkOn = !state.hazardBlinkOn;
+          if (state.cameraMode === 'COCKPIT' && state.engineState === 'OFF' && !audio.isBackgrounded) {
+            audio.playHazardRelay(state.hazardBlinkOn);
+          }
+        }
+      }
+
+      state.throttle = state.ptr.gas.active ? state.ptr.gas.value : state.throttle + ((state.keys.gas ? 1 : 0) - state.throttle) * Math.min(1, clampedDt * (state.keys.gas ? 18 : 28));
+      state.brake = state.ptr.brake.active ? state.ptr.brake.value : state.brake + ((state.keys.brake ? 1 : 0) - state.brake) * Math.min(1, clampedDt * (state.keys.brake ? 18 : 26));
+      state.clutch = state.ptr.clutch.active ? state.ptr.clutch.value : state.clutch + ((state.keys.clutch ? 1 : 0) - state.clutch) * Math.min(1, clampedDt * (state.keys.clutch ? 20 : 22));
+
+      if (state.shiftSuppressTimer > 0) state.shiftSuppressTimer = Math.max(0, state.shiftSuppressTimer - clampedDt);
+      if (state.throttle > 0.06) state.peakThrottleBeforeLift = Math.max(state.peakThrottleBeforeLift, state.throttle);
+      if (state.throttleLiftCooldown > 0) state.throttleLiftCooldown -= clampedDt;
+
+      const gasDrop = state.peakThrottleBeforeLift - state.throttle;
+      const liftedOff = (state.prevThrottle - state.throttle > 0.045) || (state.prevThrottle >= 0.05 && state.throttle < 0.04);
+      if (
+        state.engineState === 'RUNNING' && liftedOff && state.peakThrottleBeforeLift >= 0.05 &&
+        gasDrop >= 0.05 && state.rpm >= 1750 && state.throttleLiftCooldown <= 0 &&
+        state.shiftSuppressTimer <= 0 && state.clutch <= 0.45 && !state.isShiftAnimating
+      ) {
+        scheduleOverrunPops(state.rpm, gasDrop);
+        state.peakThrottleBeforeLift = 0;
+        state.throttleLiftCooldown = 0.22 + Math.random() * 0.14;
+      }
+      if (state.clutch > 0.45) state.peakThrottleBeforeLift = 0;
+      state.prevThrottle = state.throttle;
+
+      const clutchDropRate = (state.prevClutch - state.clutch) / Math.max(0.001, clampedDt);
+      state.prevClutch = state.clutch;
+
+      const engagement = getClutchEngagement(state.clutch);
+      const inBiteZone = state.clutch >= SPECS.biteLow && state.clutch <= SPECS.biteHigh;
+      const ratio = SPECS.gearRatios[String(state.gear)] || 0;
+      const inGear = ratio !== 0;
+      const totalRatio = ratio * SPECS.finalDrive;
+      const wheelRpm = getWheelRpm(state.speedMs, state.gear);
+      const isOffGas = state.throttle < 0.05;
+      const isLaunchGear = state.gear === 1 || state.gear === -1;
+      const dirSign = state.gear === -1 ? -1 : 1;
+
+      const profileNow = getMountainProfile(state.trackPos);
+      state.currentSlope = profileNow.slope;
+      state.currentElevMeters = profileNow.elevMeters;
+      state.currentCurve = getRoadCurveAt(state.trackPos);
+
+      let force = 0;
+
+      if (state.engineState === 'STOPPING') {
+        state.shutdownTimer = Math.max(0, state.shutdownTimer - clampedDt);
+        const progress = 1 - state.shutdownTimer / SPECS.shutdownDuration;
+        const wobble = Math.sin(progress * Math.PI * 5.2) * (1 - progress) * 48;
+        state.rpm = Math.max(0, state.shutdownStartRpm * Math.pow(1 - progress, 1.45) + wobble);
+        if (state.shutdownTimer <= 0) { state.engineState = 'OFF'; state.rpm = 0; updateEngineBadge(); }
+      } else if (state.crankTimer > 0) {
+        state.crankTimer = Math.max(0, state.crankTimer - clampedDt);
+        state.rpm = 340 + (1 - state.crankTimer / 0.72) * 580;
+        if (state.crankTimer === 0) state.rpm = SPECS.idleRpm + 180;
+      } else if (state.engineState === 'RUNNING') {
+        if (state.fuelCutTimer > 0) state.fuelCutTimer -= clampedDt;
+        const effGas = state.fuelCutTimer > 0 ? 0 : state.throttle;
+        const torque = getTorque(state.rpm) * effGas;
+
+        if (state.cameraMode === 'CHASE' && Math.random() < (0.07 + effGas * 0.26 + (state.rpm > 3000 ? 0.05 : 0))) {
+          spawnExhaustPuff(Math.floor(Math.random() * 4), effGas, false);
+        }
+
+        if (inGear && inBiteZone && !state.prevInBite && Math.abs(state.speedMs) < 3.5) {
+          if (performance.now() - state.lastBiteToast > 1400) {
+            showBadge('반클러치 구간', '', 'shock');
+            state.lastBiteToast = performance.now();
+          }
+        }
+        state.prevInBite = inBiteZone;
+
+        // Track half-clutch dwell/crossing when launching from low speed
+        if (inGear && isLaunchGear && inBiteZone) {
+          state.biteHoldTime = Math.min(1.5, state.biteHoldTime + clampedDt);
+          if (state.biteHoldTime >= 0.08 || effGas >= 0.08) {
+            state.launchPrimed = true;
+          }
+        } else if (state.clutch > SPECS.biteHigh || !inGear) {
+          state.biteHoldTime = 0;
+          state.launchPrimed = false;
+        }
+
+        if (!inGear || engagement < 0.005) {
+          // Pressing clutch back in (clutch >= 0.63 or neutral) smoothly recovers engine from lugging!
+          state.lugTimer = 0;
+          const targetRpm = SPECS.idleRpm + effGas * (SPECS.fuelCutRpm - SPECS.idleRpm);
+          const rate = effGas > 0.04 ? (2.8 + effGas * 3.4) : 3.2;
+          state.rpm += (targetRpm - state.rpm) * Math.min(1, clampedDt * rate);
+          if (state.clutch > SPECS.biteLow) state.clutchWasDisengaged = true;
+        } else {
+          // Instant recovery if user quickly presses clutch back inside bite/disengaged zone while lugging
+          if (state.clutch >= SPECS.biteLow) {
+            state.lugTimer = Math.max(0, state.lugTimer - clampedDt * 4.0);
+          }
+
+          const rpmDiff = state.rpm - wheelRpm;
+          if (state.clutchWasDisengaged && state.clutch <= SPECS.biteLow + 0.04) {
+            const isDownshift = state.lastGearFrom > state.gear && state.gear >= 1;
+            if (isDownshift && state.speedMs > 4.5) {
+              if (Math.abs(rpmDiff) < 350) { showBadge('다운시프트 체결', '', 'perfect'); audio.playRevMatch(true); }
+              else if (Math.abs(rpmDiff) < 680) { showBadge('다운시프트 체결', '', 'good'); audio.playRevMatch(false); }
+              else if (rpmDiff < -850) { showBadge('회전수 불일치', '', 'shock'); state.chassisVelY += 36; shakeScreen(); state.speedMs *= 0.94; }
+            } else if (!isLaunchGear && state.speedMs > 5 && Math.abs(rpmDiff) > 1750) {
+              showBadge('회전수 불일치', '', 'shock'); state.chassisVelY += 24; shakeScreen();
+            }
+            state.clutchWasDisengaged = false;
+          }
+
+          if (inBiteZone && isLaunchGear) {
+            const instantCouple = Math.max(0.42, engagement);
+            if (isOffGas) {
+              const absSpd = Math.abs(state.speedMs);
+              const uphillPenalty = Math.max(0, state.currentSlope * dirSign) * 26000;
+              if (absSpd < SPECS.idleCreepMaxMs && uphillPenalty < 1800) {
+                force += dirSign * Math.max(0, (1350 + 1650 * (1 - absSpd / SPECS.idleCreepMaxMs) - uphillPenalty)) * instantCouple;
+              }
+            } else {
+              force += ((torque * getGasLaunchWeight(effGas) * 0.68) * instantCouple * totalRatio) / SPECS.wheelRadius;
+            }
+          } else if (!isOffGas) {
+            force += ((torque * 0.87) * engagement * totalRatio) / SPECS.wheelRadius;
+          } else if (Math.abs(state.speedMs) > 0.25) {
+            const absRatio = Math.abs(ratio);
+            const rpmBrakeNorm = Math.max(0, Math.min(1, (Math.max(wheelRpm, state.rpm * 0.5) - SPECS.idleRpm) / (SPECS.redlineRpm - SPECS.idleRpm)));
+            const engBrakeForce = (260 + absRatio * 340 + rpmBrakeNorm * absRatio * 420) * engagement;
+            force -= Math.sign(state.speedMs) * engBrakeForce;
+          }
+
+          if (inBiteZone && isLaunchGear) {
+            const targetBiteRpm = isOffGas
+              ? Math.max(SPECS.idleRpm + 60, wheelRpm)
+              : Math.max(SPECS.idleRpm + effGas * 3600, wheelRpm * (0.78 + 0.22 * engagement));
+            state.rpm += (targetBiteRpm - state.rpm) * Math.min(1, clampedDt * (4.1 + effGas * 3.2));
+          } else if (isOffGas) {
+            state.rpm += (Math.max(0, wheelRpm) - state.rpm) * Math.min(1, (4.8 + engagement * 9.0) * clampedDt * engagement);
+          } else {
+            const freeRpm = state.rpm + (effGas * 2600 - (state.rpm - SPECS.idleRpm) * 0.9) * clampedDt;
+            const blend = Math.pow(engagement, 1.15);
+            const targetLoadedRpm = freeRpm * (1 - blend) + Math.max(220, wheelRpm) * blend;
+            state.rpm += (targetLoadedRpm - state.rpm) * Math.min(1, clampedDt * 8.0);
+          }
+
+          // v84: Sensitive clutch launch & realistic lugging stall-recovery window
+          // From standstill/low speed (absSpdNow < 3.0 m/s), dumping clutch rapidly or releasing below bite zone (clutch < 0.38)
+          // without sufficient throttle / half-clutch dwell drags RPM down into a brief lug window;
+          // pressing clutch back to >= 0.63 recovers the engine to idle, otherwise it stalls!
+          const absSpdNow = Math.abs(state.speedMs);
+          const skippedBiteOrDumped = isLaunchGear && absSpdNow < 3.0 && state.clutch < 0.38 &&
+            (clutchDropRate > 0.65 || (!state.launchPrimed && effGas < 0.22) || effGas < 0.16);
+          const normalLowRpmLug = state.clutch < 0.34 && wheelRpm < 520 && state.rpm < SPECS.stallRpm && isOffGas;
+          const handbrakeLug = state.handbrakeOn && inGear && state.clutch < 0.38 && absSpdNow < 1.2 && effGas < 0.28;
+
+          if (skippedBiteOrDumped || normalLowRpmLug || handbrakeLug) {
+            state.lugTimer += clampedDt;
+            state.rpm = Math.max(180, state.rpm - 1150 * clampedDt);
+            if (state.lugTimer >= 0.22 || clutchDropRate > 1.35) {
+              triggerShutdownSequence('stall');
+            }
+          } else {
+            state.lugTimer = Math.max(0, state.lugTimer - clampedDt * 2.5);
+          }
+        }
+
+        if (state.rpm >= SPECS.fuelCutRpm - 30) state.fuelCutTimer = 0.08;
+        if (state.rpm >= SPECS.redlineRpm && performance.now() - state.lastRedlineToast > 1500) {
+          showBadge('회전수 한계', '', 'danger');
+          state.lastRedlineToast = performance.now();
+        }
+      } else {
+        state.rpm += (0 - state.rpm) * Math.min(1, clampedDt * 4.5);
+      }
+
+      const sinTheta = state.currentSlope / Math.sqrt(1 + state.currentSlope * state.currentSlope);
+      force -= SPECS.mass * SPECS.gravity * sinTheta;
+
+      if (state.brake > 0 && Math.abs(state.speedMs) > 0.05) {
+        force -= Math.sign(state.speedMs) * state.brake * SPECS.maxBrakeForce;
+      }
+
+      if (state.handbrakeOn) {
+        if (Math.abs(state.speedMs) > 0.05) {
+          force -= Math.sign(state.speedMs) * SPECS.handbrakeForce;
+        } else if (Math.abs(force) < SPECS.handbrakeForce) {
+          force = 0;
+          state.speedMs = 0;
+        }
+      }
+
+      if (Math.abs(state.speedMs) > 0.05) {
+        force -= SPECS.airDragCoeff * state.speedMs * Math.abs(state.speedMs);
+        force -= Math.sign(state.speedMs) * SPECS.rollingResistance;
+      }
+
+      state.speedMs += (force / SPECS.mass) * clampedDt;
+      if (Math.abs(state.speedMs) < 0.08 && Math.abs(force) < 280) state.speedMs = 0;
+      if (state.handbrakeOn && Math.abs(state.speedMs) < 0.25 && Math.abs(force) < SPECS.handbrakeForce * 0.85) {
+        state.speedMs = 0;
+      }
+      state.speedMs = Math.max(-18, Math.min(88.89, state.speedMs));
+
+      const speedKmh = state.speedMs * 3.6;
+      const absKmh = Math.abs(speedKmh);
+
+      if (absKmh <= 0.4) {
+        state.accelTimer = 0;
+        state.accelTimerActive = false;
+      } else {
+        state.accelTimerActive = true;
+        state.accelTimer += clampedDt;
+        if (state.accelTimer >= 99.95) state.accelTimer = 0;
+      }
+
+      if (Math.abs(state.speedMs) > 0.001) {
+        const deltaDist = state.speedMs * clampedDt;
+        state.trackPos = Math.max(0, state.trackPos + deltaDist);
+        state.distance += deltaDist;
+        state.curbScroll = ((state.curbScroll + speedKmh * 0.24 * clampedDt) % 2.0 + 2.0) % 2.0;
+        state.tireTreadPhase = ((state.tireTreadPhase + state.speedMs * clampedDt * 1.45) % 1.0 + 1.0) % 1.0;
+      }
+
+      const targetSteer = state.roadMode === 'CURVED'
+        ? state.currentCurve * 0.58 * Math.min(1, 0.25 + absKmh / 45)
+        : (absKmh > 1 ? Math.sin(performance.now() * 0.0009) * Math.min(0.035, absKmh * 0.0003) : 0);
+      state.steerAngle += (targetSteer - state.steerAngle) * Math.min(1, clampedDt * 5.5);
+
+      for (let i = state.popQueue.length - 1; i >= 0; i--) {
+        const p = state.popQueue[i];
+        p.t -= clampedDt;
+        if (p.t <= 0) {
+          if (state.engineState === 'RUNNING' && state.rpm >= p.minRpm && state.shiftSuppressTimer <= 0) {
+            audio.playExhaustPop(p.strength);
+            if (state.cameraMode === 'CHASE') {
+              const tipIdx = Math.floor(Math.random() * 4);
+              spawnExhaustPuff(tipIdx, 0.55, true);
+              if (Math.random() < 0.65) {
+                const tip = EXHAUST_TIPS_LOCAL[tipIdx];
+                state.exhaustFlashes.push({ x: tip.x, y: tip.y + 1.5, size: 4.8 + Math.random() * 4.8, life: 1.0 });
+              }
+            }
+          }
+          state.popQueue.splice(i, 1);
+        }
+      }
+
+      const targetSquat = (state.engineState === 'RUNNING' && state.gear !== 0 && state.throttle > 0.05)
+        ? Math.min(3.5, 0.9 + state.throttle * 2.6)
+        : (state.brake > 0.08 ? -Math.min(2.2, state.brake * 2.0) : 0);
+      state.squatCurrent += (targetSquat - state.squatCurrent) * Math.min(1, clampedDt * 9.5);
+
+      state.chassisVelY += (-145 * state.chassisOffsetY - 17 * state.chassisVelY) * clampedDt;
+      state.chassisOffsetY = Math.max(-4.5, Math.min(4.5, state.chassisOffsetY + state.chassisVelY * clampedDt));
+
+      for (let i = state.puffs.length - 1; i >= 0; i--) {
+        const p = state.puffs[i];
+        p.x += p.vx * clampedDt; p.y += p.vy * clampedDt; p.size += p.growth * clampedDt; p.life -= p.decay * clampedDt;
+        if (p.life <= 0) state.puffs.splice(i, 1);
+      }
+      for (let i = state.exhaustFlashes.length - 1; i >= 0; i--) {
+        state.exhaustFlashes[i].life -= clampedDt * 11;
+        if (state.exhaustFlashes[i].life <= 0) state.exhaustFlashes.splice(i, 1);
+      }
+
+      const audioMode = (state.engineState === 'RUNNING' && state.crankTimer <= 0)
+        ? 'RUNNING'
+        : (state.engineState === 'STOPPING' ? 'STOPPING' : null);
+      audio.update(state.rpm, state.throttle, audioMode, state.speedMs, state.gear, state.brake);
+      updateDOM(inBiteZone);
+    }
+
+    function updateDOM(inBiteZone) {
+      const sign = state.distance < 0 ? '-' : '';
+      const absDist = Math.abs(state.distance);
+      el.distanceText.textContent = absDist >= 1000 ? `${sign}${(absDist / 1000).toFixed(2)} km` : `${sign}${Math.floor(absDist)} m`;
+
+      const secTotal = Math.min(99.9, Math.max(0, state.accelTimer));
+      const secInt = String(Math.floor(secTotal)).padStart(2, '0');
+      const secDec = Math.floor((secTotal * 10) % 10);
+      el.timerText.textContent = `${secInt}.${secDec} s`;
+
+      el.pedalClutch.classList.toggle('in-bite', inBiteZone);
+
+      const cPct = Math.round(state.clutch * 100);
+      const bPct = Math.round(state.brake * 100);
+      const gPct = Math.round(state.throttle * 100);
+      el.fillClutch.style.height = `${cPct}%`;
+      el.fillBrake.style.height = `${bPct}%`;
+      el.fillGas.style.height = `${gPct}%`;
+      el.markerClutch.style.bottom = `${cPct}%`;
+      el.markerBrake.style.bottom = `${bPct}%`;
+      el.markerGas.style.bottom = `${gPct}%`;
+      el.pctClutch.textContent = `${cPct}%`;
+      el.pctBrake.textContent = `${bPct}%`;
+      el.pctGas.textContent = `${gPct}%`;
+    }
+
+    // =========================================================================
+    // 5. High-DPI Canvas Renderers
+    // =========================================================================
+    const ctx = el.canvas.getContext('2d');
+    const cCtx = el.clusterCanvas.getContext('2d');
+    let W = 400, H = 260, CW = 400, CH = 100;
+
+    function resizeCanvas() {
+      try {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = el.viewport.getBoundingClientRect();
+        if (rect.width >= 40 && rect.height >= 40) {
+          W = rect.width; H = rect.height;
+          el.canvas.width = Math.floor(W * dpr); el.canvas.height = Math.floor(H * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        const cRect = el.midClusterBar.getBoundingClientRect();
+        if (cRect.width >= 40 && cRect.height >= 30) {
+          CW = cRect.width; CH = cRect.height;
+          el.clusterCanvas.width = Math.floor(CW * dpr); el.clusterCanvas.height = Math.floor(CH * dpr);
+          cCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+      } catch (err) {}
+    }
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeCanvas);
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(() => resizeCanvas());
+      ro.observe(el.viewport); ro.observe(el.midClusterBar);
+    }
+
+    function drawStarEmblem(targetCtx, cx, cy, r, isBlackedOut = true, lineW = 1.45) {
+      try {
+        targetCtx.save();
+        targetCtx.translate(cx, cy);
+
+        if (isBlackedOut) {
+          targetCtx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+          targetCtx.beginPath();
+          targetCtx.arc(0, 0.55, r + 0.55, 0, Math.PI * 2);
+          targetCtx.fill();
+
+          const discGrad = targetCtx.createRadialGradient(-r * 0.25, -r * 0.3, r * 0.1, 0, 0, r);
+          discGrad.addColorStop(0, '#141820');
+          discGrad.addColorStop(0.65, '#0f1218');
+          discGrad.addColorStop(1, '#0d1015');
+          targetCtx.fillStyle = discGrad;
+          targetCtx.beginPath();
+          targetCtx.arc(0, 0, r, 0, Math.PI * 2);
+          targetCtx.fill();
+
+          targetCtx.strokeStyle = '#0d1015';
+          targetCtx.lineWidth = lineW * 0.85;
+          targetCtx.beginPath();
+          targetCtx.arc(0, 0, r, 0, Math.PI * 2);
+          targetCtx.stroke();
+
+          const ringGrad = targetCtx.createLinearGradient(-r, -r, r, r);
+          ringGrad.addColorStop(0.0, '#f8fafc');
+          ringGrad.addColorStop(0.5, '#cbd5e1');
+          ringGrad.addColorStop(1.0, '#64748b');
+          targetCtx.strokeStyle = ringGrad;
+          targetCtx.lineWidth = Math.max(0.65, r * 0.11);
+          targetCtx.beginPath();
+          targetCtx.arc(0, 0, r * 0.86, 0, Math.PI * 2);
+          targetCtx.stroke();
+
+          targetCtx.save();
+          targetCtx.translate(0.35, 0.55);
+          targetCtx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+          for (let i = 0; i < 3; i++) {
+            const a = -Math.PI / 2 + (i * Math.PI * 2) / 3;
+            targetCtx.beginPath();
+            targetCtx.moveTo(0, 0);
+            targetCtx.lineTo(Math.cos(a - 0.22) * (r * 0.24), Math.sin(a - 0.22) * (r * 0.24));
+            targetCtx.lineTo(Math.cos(a) * (r * 0.86), Math.sin(a) * (r * 0.86));
+            targetCtx.lineTo(Math.cos(a + 0.22) * (r * 0.24), Math.sin(a + 0.22) * (r * 0.24));
+            targetCtx.closePath();
+            targetCtx.fill();
+          }
+          targetCtx.restore();
+
+          for (let i = 0; i < 3; i++) {
+            const a = -Math.PI / 2 + (i * Math.PI * 2) / 3;
+            const tipX = Math.cos(a) * (r * 0.86);
+            const tipY = Math.sin(a) * (r * 0.86);
+            const leftX = Math.cos(a - 0.22) * (r * 0.24);
+            const leftY = Math.sin(a - 0.22) * (r * 0.24);
+            const rightX = Math.cos(a + 0.22) * (r * 0.24);
+            const rightY = Math.sin(a + 0.22) * (r * 0.24);
+
+            const brightFacet = targetCtx.createLinearGradient(leftX, leftY, tipX, tipY);
+            brightFacet.addColorStop(0.0, '#f8fafc');
+            brightFacet.addColorStop(0.65, '#e2e8f0');
+            brightFacet.addColorStop(1.0, '#cbd5e1');
+            targetCtx.fillStyle = brightFacet;
+            targetCtx.beginPath();
+            targetCtx.moveTo(0, 0);
+            targetCtx.lineTo(leftX, leftY);
+            targetCtx.lineTo(tipX, tipY);
+            targetCtx.closePath();
+            targetCtx.fill();
+
+            const darkFacet = targetCtx.createLinearGradient(0, 0, rightX, rightY);
+            darkFacet.addColorStop(0.0, '#94a3b8');
+            darkFacet.addColorStop(0.55, '#64748b');
+            darkFacet.addColorStop(1.0, '#475569');
+            targetCtx.fillStyle = darkFacet;
+            targetCtx.beginPath();
+            targetCtx.moveTo(0, 0);
+            targetCtx.lineTo(tipX, tipY);
+            targetCtx.lineTo(rightX, rightY);
+            targetCtx.closePath();
+            targetCtx.fill();
+          }
+        } else {
+          targetCtx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+          targetCtx.beginPath();
+          targetCtx.arc(0, 0.7, r * 1.02, 0, Math.PI * 2);
+          targetCtx.fill();
+
+          const ringGrad = targetCtx.createLinearGradient(-r, -r, r, r);
+          ringGrad.addColorStop(0.0, '#f8fafc');
+          ringGrad.addColorStop(0.45, '#cbd5e1');
+          ringGrad.addColorStop(1.0, '#475569');
+          targetCtx.strokeStyle = ringGrad;
+          targetCtx.lineWidth = lineW;
+          targetCtx.beginPath();
+          targetCtx.arc(0, 0, r, 0, Math.PI * 2);
+          targetCtx.stroke();
+
+          for (let i = 0; i < 3; i++) {
+            const a = -Math.PI / 2 + (i * Math.PI * 2) / 3;
+            const tipX = Math.cos(a) * (r * 0.94);
+            const tipY = Math.sin(a) * (r * 0.94);
+            const leftX = Math.cos(a - 0.22) * (r * 0.25);
+            const leftY = Math.sin(a - 0.22) * (r * 0.25);
+            const rightX = Math.cos(a + 0.22) * (r * 0.25);
+            const rightY = Math.sin(a + 0.22) * (r * 0.25);
+
+            targetCtx.fillStyle = '#f8fafc';
+            targetCtx.beginPath();
+            targetCtx.moveTo(0, 0);
+            targetCtx.lineTo(leftX, leftY);
+            targetCtx.lineTo(tipX, tipY);
+            targetCtx.closePath();
+            targetCtx.fill();
+
+            targetCtx.fillStyle = '#64748b';
+            targetCtx.beginPath();
+            targetCtx.moveTo(0, 0);
+            targetCtx.lineTo(tipX, tipY);
+            targetCtx.lineTo(rightX, rightY);
+            targetCtx.closePath();
+            targetCtx.fill();
+          }
+        }
+        targetCtx.restore();
+      } catch (err) {}
+    }
+
+    function drawTurnSignalArrow(targetCtx, cx, cy, dir, scale, lit) {
+      targetCtx.save();
+      targetCtx.translate(cx, cy);
+      if (dir === 'right') targetCtx.scale(-1, 1);
+
+      if (lit) {
+        const glow = targetCtx.createRadialGradient(0, 0, 1.5 * scale, 0, 0, 11.5 * scale);
+        glow.addColorStop(0.0, 'rgba(34, 197, 94, 0.72)');
+        glow.addColorStop(0.55, 'rgba(34, 197, 94, 0.24)');
+        glow.addColorStop(1.0, 'rgba(34, 197, 94, 0)');
+        targetCtx.fillStyle = glow;
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, 11.5 * scale, 0, Math.PI * 2);
+        targetCtx.fill();
+      }
+
+      targetCtx.beginPath();
+      targetCtx.moveTo(-6.2 * scale, 0);
+      targetCtx.lineTo(-0.4 * scale, -4.6 * scale);
+      targetCtx.lineTo(-0.4 * scale, -2.0 * scale);
+      targetCtx.lineTo(5.6 * scale, -2.0 * scale);
+      targetCtx.lineTo(5.6 * scale, 2.0 * scale);
+      targetCtx.lineTo(-0.4 * scale, 2.0 * scale);
+      targetCtx.lineTo(-0.4 * scale, 4.6 * scale);
+      targetCtx.closePath();
+
+      targetCtx.fillStyle = lit ? '#22c55e' : 'rgba(52, 73, 62, 0.42)';
+      targetCtx.fill();
+      targetCtx.strokeStyle = lit ? '#bbf7d0' : 'rgba(30, 41, 59, 0.35)';
+      targetCtx.lineWidth = 0.65 * scale;
+      targetCtx.stroke();
+
+      targetCtx.restore();
+    }
+
+    function drawW211AmgCluster(targetCtx, cx, cy, scale = 1) {
+      const speedKmh = Math.abs(state.speedMs * 3.6);
+      const speedC = Math.max(0, Math.min(SPECS.maxSpeedKmh, speedKmh));
+      const rpmC = Math.max(0, Math.min(SPECS.maxRpm, state.rpm));
+      const mainR = 40 * scale, sideR = 26 * scale, spanX = 76 * scale;
+
+      targetCtx.save();
+      targetCtx.translate(cx, cy);
+
+      const panelW = (spanX + sideR) * 2 + 44 * scale;
+      const panelH = mainR * 2 + 12 * scale;
+      const bezelGrad = targetCtx.createLinearGradient(-panelW / 2, 0, panelW / 2, 0);
+      bezelGrad.addColorStop(0.00, '#cfd5dc');
+      bezelGrad.addColorStop(0.50, '#b7bfc9');
+      bezelGrad.addColorStop(1.00, '#cfd5dc');
+      targetCtx.fillStyle = bezelGrad;
+      targetCtx.beginPath();
+      drawRoundRect(targetCtx, -panelW / 2, -panelH / 2, panelW, panelH, 36 * scale);
+      targetCtx.fill();
+      targetCtx.strokeStyle = '#64748b';
+      targetCtx.lineWidth = 1.6 * scale;
+      targetCtx.stroke();
+
+      targetCtx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      targetCtx.lineWidth = 0.9 * scale;
+      targetCtx.beginPath();
+      drawRoundRect(targetCtx, -panelW / 2 + 2.2 * scale, -panelH / 2 + 2.2 * scale, panelW - 4.4 * scale, panelH - 4.4 * scale, 34 * scale);
+      targetCtx.stroke();
+
+      const hazardLit = Boolean(state.hazardOn && state.hazardBlinkOn);
+      drawTurnSignalArrow(targetCtx, -46.5 * scale, -27.5 * scale, 'left', scale, hazardLit);
+      drawTurnSignalArrow(targetCtx, 46.5 * scale, -27.5 * scale, 'right', scale, hazardLit);
+
+      const drawSilverDial = (dx, dy, r, startA, sweepA, maxVal, stepMajor, val, needleColor, titleText, subText, redlineStart = null, labelsOverride = null) => {
+        const dialFace = targetCtx.createRadialGradient(dx, dy - r * 0.25, r * 0.1, dx, dy, r);
+        dialFace.addColorStop(0, '#f8fafc');
+        dialFace.addColorStop(0.75, '#e5e9ef');
+        dialFace.addColorStop(1, '#c8d0da');
+        targetCtx.fillStyle = dialFace;
+        targetCtx.beginPath();
+        targetCtx.arc(dx, dy, r, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.strokeStyle = '#475569';
+        targetCtx.lineWidth = 1.6 * scale;
+        targetCtx.stroke();
+
+        if (redlineStart !== null) {
+          const rlA = startA + (redlineStart / maxVal) * sweepA;
+          targetCtx.strokeStyle = '#dc2626';
+          targetCtx.lineWidth = 3.0 * scale;
+          targetCtx.beginPath();
+          targetCtx.arc(dx, dy, r * 0.86, rlA, startA + sweepA);
+          targetCtx.stroke();
+        }
+
+        const ticks = maxVal / stepMajor;
+        for (let i = 0; i <= ticks; i++) {
+          const a = startA + (i / ticks) * sweepA;
+          const isMajor = labelsOverride ? labelsOverride.includes(i * stepMajor) : (i % 2 === 0);
+          const rawVal = i * stepMajor;
+          targetCtx.strokeStyle = (redlineStart !== null && rawVal >= redlineStart) ? '#b91c1c' : (isMajor ? '#0f172a' : '#475569');
+          targetCtx.lineWidth = (isMajor ? 1.4 : 0.85) * scale;
+          targetCtx.beginPath();
+          targetCtx.moveTo(dx + Math.cos(a) * r * 0.90, dy + Math.sin(a) * r * 0.90);
+          targetCtx.lineTo(dx + Math.cos(a) * r * (isMajor ? 0.78 : 0.84), dy + Math.sin(a) * r * (isMajor ? 0.78 : 0.84));
+          targetCtx.stroke();
+
+          if (labelsOverride && labelsOverride.includes(rawVal)) {
+            targetCtx.fillStyle = (redlineStart !== null && rawVal >= redlineStart) ? '#b91c1c' : '#0f172a';
+            const numR = maxVal === 320 ? 0.655 : (maxVal === 12 ? 0.62 : 0.60);
+            const fRatio = maxVal === 320 ? 0.112 : (maxVal === 12 ? 0.18 : 0.145);
+            targetCtx.font = `800 ${Math.max(4.4, Math.round(r * fRatio))}px sans-serif`;
+            targetCtx.textAlign = 'center';
+            targetCtx.textBaseline = 'middle';
+            targetCtx.fillText(String(rawVal), dx + Math.cos(a) * r * numR, dy + Math.sin(a) * r * numR);
+          }
+        }
+
+        if (titleText) {
+          targetCtx.fillStyle = '#334155';
+          targetCtx.font = `800 ${Math.max(4.2, Math.round(r * 0.105))}px sans-serif`;
+          targetCtx.textAlign = 'center';
+          targetCtx.fillText(titleText, dx, dy + r * 0.44);
+        }
+
+        const nA = startA + (val / maxVal) * sweepA;
+        targetCtx.save();
+        targetCtx.translate(dx, dy);
+        targetCtx.rotate(nA);
+        targetCtx.fillStyle = needleColor;
+        targetCtx.beginPath();
+        targetCtx.moveTo(-r * 0.16, -1.8 * scale);
+        targetCtx.lineTo(r * 0.82, 0);
+        targetCtx.lineTo(-r * 0.16, 1.8 * scale);
+        targetCtx.closePath();
+        targetCtx.fill();
+        targetCtx.restore();
+
+        targetCtx.fillStyle = '#1e293b';
+        targetCtx.beginPath();
+        targetCtx.arc(dx, dy, r * 0.12, 0, Math.PI * 2);
+        targetCtx.fill();
+
+        if (subText) {
+          targetCtx.fillStyle = '#1e293b';
+          const subY = maxVal === 12 ? r * 0.34 : r * 0.50;
+          const subSize = maxVal === 70 ? 3.8 * scale : 4.8 * scale;
+          targetCtx.font = `900 ${Math.max(3.6, Math.round(subSize))}px sans-serif`;
+          targetCtx.textAlign = 'center';
+          targetCtx.fillText(subText, dx, dy + subY);
+        }
+      };
+
+      drawSilverDial(-spanX, 1 * scale, sideR, -Math.PI / 2, Math.PI * 2, 12, 1, 10.15, '#ef4444', '', 'AMG', null, [12, 3, 6, 9]);
+      drawSilverDial(spanX, 1 * scale, sideR, Math.PI * 0.75, Math.PI * 1.5, 70, 5, Math.min(70, rpmC / 100), '#ef4444', '', 'V8 KOMPRESSOR', 62, [10, 20, 30, 40, 50, 60, 70]);
+      drawSilverDial(0, -1 * scale, mainR, Math.PI * 0.75, Math.PI * 1.5, 320, 10, speedC, '#ef4444', 'km/h', '', null,
+        [0, 20, 40, 60, 80, 100, 120, 140, 160, 180, 200, 220, 240, 260, 280, 300, 320]);
+
+      targetCtx.fillStyle = '#0b1426';
+      targetCtx.strokeStyle = '#64748b';
+      targetCtx.lineWidth = 1.0 * scale;
+      targetCtx.beginPath();
+      drawRoundRect(targetCtx, -13.5 * scale, -14.5 * scale, 27 * scale, 23 * scale, 5.5 * scale);
+      targetCtx.fill();
+      targetCtx.stroke();
+
+      targetCtx.fillStyle = '#f8fafc';
+      targetCtx.font = `900 ${Math.max(8.0, Math.round(11.5 * scale))}px monospace`;
+      targetCtx.textAlign = 'center';
+      targetCtx.textBaseline = 'middle';
+      targetCtx.fillText(String(Math.round(speedKmh)), 0, -6.5 * scale);
+
+      const gTxt = state.gear === -1 ? 'R' : (state.gear === 0 ? 'N' : String(state.gear));
+      targetCtx.fillStyle = state.gear === -1 ? '#fda4af' : '#fde047';
+      targetCtx.font = `900 ${Math.max(6.2, Math.round(8.5 * scale))}px monospace`;
+      targetCtx.fillText(gTxt, 0, 3.2 * scale);
+
+      targetCtx.fillStyle = '#334155';
+      targetCtx.font = `900 ${Math.max(3.8, Math.round(4.4 * scale))}px sans-serif`;
+      targetCtx.textAlign = 'center';
+      targetCtx.fillText('VDO', 0, mainR + 2.5 * scale);
+
+      const drawLabeledBar = (bx, fillRatio, color, labels) => {
+        targetCtx.fillStyle = '#1e293b';
+        targetCtx.strokeStyle = '#475569';
+        targetCtx.lineWidth = 0.8 * scale;
+        targetCtx.beginPath();
+        drawRoundRect(targetCtx, bx - 3.2 * scale, -21 * scale, 6.4 * scale, 42 * scale, 2 * scale);
+        targetCtx.fill();
+        targetCtx.stroke();
+
+        const fh = 38 * scale * fillRatio;
+        targetCtx.fillStyle = color;
+        targetCtx.fillRect(bx - 2.1 * scale, 19 * scale - fh, 4.2 * scale, fh);
+
+        targetCtx.fillStyle = '#1e293b';
+        targetCtx.font = `800 ${Math.max(3.8, Math.round(4.4 * scale))}px sans-serif`;
+        const isLeft = bx < 0;
+        targetCtx.textAlign = isLeft ? 'right' : 'left';
+        const lx = isLeft ? bx - 4.8 * scale : bx + 4.8 * scale;
+        targetCtx.fillText(labels[0], lx, -18 * scale);
+        targetCtx.fillText(labels[1], lx, 0);
+        targetCtx.fillText(labels[2], lx, 18 * scale);
+      };
+      drawLabeledBar(-spanX - sideR - 10.5 * scale, 0.78, '#eab308', ['F', '1/2', '0']);
+      drawLabeledBar(spanX + sideR + 10.5 * scale, 0.56, '#38bdf8', ['120', '80', '40°C']);
+
+      targetCtx.restore();
+    }
+
+    function drawMountainRoad(isCockpit = false, pitchOffset = 0) {
+      const isCurved = state.roadMode === 'CURVED';
+      const baseHorizonY = H * (isCockpit ? 0.34 : 0.37);
+      const slopeShift = isCurved ? Math.max(-36, Math.min(36, -state.currentSlope * 185)) : 0;
+      const hY = Math.max(H * 0.22, Math.min(H * 0.46, baseHorizonY + slopeShift + (isCockpit ? pitchOffset * 0.45 : 0)));
+      const vanishX = W * 0.50;
+
+      const sky = ctx.createLinearGradient(0, 0, 0, hY + 6);
+      if (isCurved) {
+        sky.addColorStop(0.00, '#1e3a5f');
+        sky.addColorStop(0.45, '#4b79a1');
+        sky.addColorStop(0.84, '#9ec5d6');
+        sky.addColorStop(1.00, '#dcebf2');
+      } else {
+        sky.addColorStop(0.00, '#1d6fd6');
+        sky.addColorStop(0.45, '#4aa3f0');
+        sky.addColorStop(0.82, '#9cd2fa');
+        sky.addColorStop(1.00, '#dff1ff');
+      }
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, hY + 8);
+
+      const cloudShift = isCurved ? -state.currentCurve * 20 : 0;
+      ctx.save();
+      ctx.fillStyle = isCurved ? 'rgba(241, 245, 249, 0.28)' : 'rgba(255, 255, 255, 0.42)';
+      const drawCloud = (cx, cy, s) => {
+        ctx.beginPath();
+        ctx.ellipse(cx + cloudShift, cy, 34 * s, 9 * s, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx - 18 * s + cloudShift, cy + 2 * s, 20 * s, 6.5 * s, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 20 * s + cloudShift, cy + 2.5 * s, 22 * s, 7 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      drawCloud(W * 0.22, hY * 0.36, 0.9);
+      drawCloud(W * 0.72, hY * 0.28, 1.1);
+      drawCloud(W * 0.48, hY * 0.54, 0.65);
+      ctx.restore();
+
+      const mtnShift = isCurved ? -state.currentCurve * 32 : 0;
+      const elevRidgeShift = isCurved ? Math.max(-14, Math.min(14, -state.currentSlope * 90)) : 0;
+      ctx.fillStyle = isCurved ? '#2f5241' : '#4c7c59';
+      ctx.beginPath();
+      ctx.moveTo(-40 + mtnShift, hY + 12);
+      ctx.quadraticCurveTo(W * 0.22 + mtnShift, hY - 38 + elevRidgeShift, W * 0.44 + mtnShift, hY - 14 + elevRidgeShift);
+      ctx.quadraticCurveTo(W * 0.70 + mtnShift, hY - 42 + elevRidgeShift, W * 0.90 + mtnShift, hY - 12 + elevRidgeShift);
+      ctx.lineTo(W + 40, hY + 12);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = isCurved ? '#233f32' : '#3b6b45';
+      ctx.beginPath();
+      ctx.moveTo(-40 + mtnShift * 1.4, hY + 12);
+      ctx.quadraticCurveTo(W * 0.16 + mtnShift * 1.4, hY - 18 + elevRidgeShift * 0.6, W * 0.34 + mtnShift * 1.4, hY - 7 + elevRidgeShift * 0.6);
+      ctx.quadraticCurveTo(W * 0.58 + mtnShift * 1.4, hY - 22 + elevRidgeShift * 0.6, W * 0.82 + mtnShift * 1.4, hY - 7 + elevRidgeShift * 0.6);
+      ctx.lineTo(W + 40, hY + 12);
+      ctx.closePath();
+      ctx.fill();
+
+      const grassGrad = ctx.createLinearGradient(0, hY, 0, H);
+      if (isCurved) {
+        grassGrad.addColorStop(0, '#2f5c3a');
+        grassGrad.addColorStop(0.55, '#23462c');
+        grassGrad.addColorStop(1, '#162e1d');
+      } else {
+        grassGrad.addColorStop(0, '#538a49');
+        grassGrad.addColorStop(0.55, '#3b6e35');
+        grassGrad.addColorStop(1, '#264a22');
+      }
+      ctx.fillStyle = grassGrad;
+      ctx.fillRect(0, hY, W, H - hY);
+
+      const segCount = 32;
+      const topHalfW = isCockpit ? W * 0.105 : W * 0.10;
+      const botHalfW = isCockpit ? W * 0.98 : W * 0.72;
+      const drawLen = 220;
+
+      const pts = [];
+      let accumX = 0;
+      let accumDx = 0;
+      for (let i = 0; i <= segCount; i++) {
+        const zNorm = i / segCount;
+        const p = Math.pow(1 - zNorm, 2.0);
+        const worldD = state.trackPos + zNorm * drawLen;
+        const profAhead = getMountainProfile(worldD);
+        const curveAhead = getRoadCurveAt(worldD);
+
+        accumDx += curveAhead * 0.145;
+        accumX += accumDx * (1 - zNorm * 0.30);
+
+        const elevDiff = (profAhead.elevMeters - state.currentElevMeters);
+        const hillY = isCurved ? Math.max(-34, Math.min(34, -elevDiff * 0.95)) * Math.sin(zNorm * Math.PI * 0.85) : 0;
+        const y = hY + (H - hY) * p + hillY;
+        const halfW = topHalfW + (botHalfW - topHalfW) * p;
+        const cx = vanishX + accumX * (0.28 + zNorm * 1.15);
+
+        pts.push({ x: cx, y, halfW, worldD, p, zNorm });
+      }
+
+      if (isCurved) {
+        ctx.fillStyle = '#1f3f27';
+        ctx.beginPath();
+        for (let i = 0; i <= segCount; i++) {
+          const pt = pts[i];
+          const sw = 18 + 90 * pt.p;
+          if (i === 0) ctx.moveTo(pt.x - pt.halfW - sw, pt.y);
+          else ctx.lineTo(pt.x - pt.halfW - sw, pt.y);
+        }
+        for (let i = segCount; i >= 0; i--) {
+          const pt = pts[i];
+          const sw = 18 + 90 * pt.p;
+          ctx.lineTo(pt.x + pt.halfW + sw, pt.y);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.fillStyle = isCurved ? '#323944' : '#414956';
+      ctx.beginPath();
+      for (let i = 0; i <= segCount; i++) {
+        const pt = pts[i];
+        if (i === 0) ctx.moveTo(pt.x - pt.halfW, pt.y);
+        else ctx.lineTo(pt.x - pt.halfW, pt.y);
+      }
+      for (let i = segCount; i >= 0; i--) {
+        const pt = pts[i];
+        ctx.lineTo(pt.x + pt.halfW, pt.y);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      let maxYSeen = H + 20;
+      for (let i = 0; i < segCount; i++) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        if (b.y > maxYSeen + 6) continue;
+        maxYSeen = Math.min(maxYSeen, b.y);
+
+        const stripeIdx = Math.floor(a.worldD / 11);
+        const isRed = (((stripeIdx % 2) + 2) % 2) === 0;
+        const lwA = 4 + 34 * a.p, lwB = 4 + 34 * b.p;
+
+        ctx.fillStyle = isRed ? '#dc2626' : '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(a.x - a.halfW - lwA, a.y); ctx.lineTo(a.x - a.halfW, a.y);
+        ctx.lineTo(b.x - b.halfW, b.y); ctx.lineTo(b.x - b.halfW - lwB, b.y);
+        ctx.closePath(); ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(a.x + a.halfW, a.y); ctx.lineTo(a.x + a.halfW + lwA, a.y);
+        ctx.lineTo(b.x + b.halfW + lwB, b.y); ctx.lineTo(b.x + b.halfW, b.y);
+        ctx.closePath(); ctx.fill();
+
+        if (isCurved && i % 2 === 0) {
+          const postH = 4 + 14 * a.p;
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(a.x - a.halfW - lwA - 3, a.y - postH, 2.2, postH);
+          ctx.fillRect(a.x + a.halfW + lwA + 1, a.y - postH, 2.2, postH);
+          ctx.fillStyle = '#fb923c';
+          ctx.fillRect(a.x - a.halfW - lwA - 3, a.y - postH, 2.4, 2.6);
+          ctx.fillRect(a.x + a.halfW + lwA + 1, a.y - postH, 2.4, 2.6);
+        }
+
+        if (isRed) {
+          const cwA = 1.1 + 3.0 * a.p, cwB = 1.1 + 3.0 * b.p;
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.62)';
+          ctx.beginPath();
+          ctx.moveTo(a.x - cwA, a.y); ctx.lineTo(a.x + cwA, a.y);
+          ctx.lineTo(b.x + cwB, b.y); ctx.lineTo(b.x - cwB, b.y);
+          ctx.closePath(); ctx.fill();
+        }
+      }
+    }
+
+    // 3rd-Person Rear View (brake lights ONLY respond to state.brake, NEVER handbrakeOn)
+    function drawW211RearView() {
+      const cx = W * 0.50;
+      const baseY = H - 10;
+      const isBraking = state.brake > 0.08;
+      const isReverse = state.gear === -1 && state.engineState === 'RUNNING';
+      const isHazardBlink = Boolean(state.hazardOn && state.hazardBlinkOn);
+
+      const tNow = performance.now();
+      const idleBreathY = (state.engineState === 'RUNNING' && state.crankTimer <= 0) ? Math.sin(tNow * 0.018) * (0.45 + state.throttle * 0.65) : 0;
+      const revShakeX = (state.engineState === 'RUNNING' && state.crankTimer <= 0) ? Math.sin(tNow * 0.042) * (0.25 + state.throttle * 0.75) : 0;
+      const totalBodyY = state.squatCurrent + state.chassisOffsetY + idleBreathY;
+      const tireSquatRatio = Math.max(0, state.squatCurrent) / 3.5;
+      const scale = Math.min(1.14, Math.max(0.84, W / 350));
+
+      ctx.save();
+      ctx.translate(cx + revShakeX, baseY);
+      ctx.scale(scale, scale);
+
+      const shadowW = 122 + tireSquatRatio * 6;
+      const contactGrad = ctx.createRadialGradient(0, 4, 14, 0, 4, shadowW);
+      contactGrad.addColorStop(0, 'rgba(0,0,0,0.85)');
+      contactGrad.addColorStop(0.55, 'rgba(0,0,0,0.50)');
+      contactGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = contactGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 4, shadowW, 14 + tireSquatRatio * 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const drawWideRearTire = (side) => {
+        ctx.save();
+        if (side === 1) ctx.scale(-1, 1);
+        const bulge = tireSquatRatio * 1.2;
+        const buildTirePath = () => {
+          ctx.beginPath();
+          ctx.moveTo(-94.5, -34 + bulge);
+          ctx.bezierCurveTo(-96.0 - bulge * 0.35, -18, -96.0 - bulge * 0.45, -2, -92.5 - bulge * 0.35, 5.5);
+          ctx.lineTo(-59, 5.5);
+          ctx.bezierCurveTo(-56.5, -4, -55.5, -19, -57.5, -34 + bulge);
+          ctx.closePath();
+        };
+        const tGrad = ctx.createLinearGradient(-96, -36, -56, 4);
+        tGrad.addColorStop(0, '#0d1117');
+        tGrad.addColorStop(0.45, '#1a1f28');
+        tGrad.addColorStop(1, '#090c11');
+        buildTirePath();
+        ctx.fillStyle = tGrad;
+        ctx.fill();
+
+        ctx.save();
+        buildTirePath();
+        ctx.clip();
+        const bandSpacing = 11;
+        const bandOffset = state.tireTreadPhase * bandSpacing;
+        for (let ty = -42 + bandOffset; ty <= 12; ty += bandSpacing) {
+          const bGrad = ctx.createLinearGradient(0, ty, 0, ty + 4.5);
+          bGrad.addColorStop(0, 'rgba(255,255,255,0)');
+          bGrad.addColorStop(0.5, 'rgba(148,163,184,0.11)');
+          bGrad.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = bGrad;
+          ctx.fillRect(-98, ty, 44, 4.5);
+        }
+        ctx.restore();
+        ctx.restore();
+      };
+      drawWideRearTire(-1);
+      drawWideRearTire(1);
+
+      ctx.translate(0, totalBodyY);
+
+      const drawRoundedMirror = (side) => {
+        ctx.save();
+        if (side === 1) ctx.scale(-1, 1);
+        const mGrad = ctx.createLinearGradient(-88, -96, -64, -82);
+        mGrad.addColorStop(0, '#f1f5f9');
+        mGrad.addColorStop(0.5, '#cbd5e1');
+        mGrad.addColorStop(1, '#4e5868');
+        ctx.fillStyle = mGrad;
+        ctx.beginPath();
+        ctx.moveTo(-68, -92);
+        ctx.bezierCurveTo(-74, -95, -83.5, -94, -87, -89);
+        ctx.bezierCurveTo(-88.5, -86, -87.5, -82.8, -84, -82.2);
+        ctx.lineTo(-68.5, -82.4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(30,41,59,0.45)';
+        ctx.lineWidth = 0.85;
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.moveTo(-70.5, -90.2);
+        ctx.bezierCurveTo(-75.5, -92.2, -83, -91.4, -85, -87.8);
+        ctx.bezierCurveTo(-85.7, -85.8, -84.7, -84, -82.5, -83.8);
+        ctx.lineTo(-71, -84);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      };
+      drawRoundedMirror(-1);
+      drawRoundedMirror(1);
+
+      const bodyGrad = ctx.createLinearGradient(0, -134, 0, -10);
+      bodyGrad.addColorStop(0.00, '#f5f8fc');
+      bodyGrad.addColorStop(0.16, '#dbe2ec');
+      bodyGrad.addColorStop(0.32, '#adb8c7');
+      bodyGrad.addColorStop(0.46, '#e2e8f0');
+      bodyGrad.addColorStop(0.64, '#b8c3d2');
+      bodyGrad.addColorStop(0.80, '#8d98aa');
+      bodyGrad.addColorStop(0.92, '#b0bac9');
+      bodyGrad.addColorStop(1.00, '#46505f');
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.moveTo(-88.5, -13);
+      ctx.bezierCurveTo(-94.5, -24, -96.5, -42, -90.5, -59);
+      ctx.bezierCurveTo(-87, -71, -79, -81, -69, -87);
+      ctx.bezierCurveTo(-63, -104, -55, -122, -42, -126.5);
+      ctx.lineTo(42, -126.5);
+      ctx.bezierCurveTo(55, -122, 63, -104, 69, -87);
+      ctx.bezierCurveTo(79, -81, 87, -71, 90.5, -59);
+      ctx.bezierCurveTo(96.5, -42, 94.5, -24, 88.5, -13);
+      ctx.closePath();
+      ctx.fill();
+
+      const roofBevel = ctx.createLinearGradient(0, -127.0, 0, -121.0);
+      roofBevel.addColorStop(0.0, 'rgba(255, 255, 255, 0.72)');
+      roofBevel.addColorStop(0.55, 'rgba(219, 226, 236, 0.15)');
+      roofBevel.addColorStop(1.0, 'rgba(30, 41, 59, 0.20)');
+      ctx.fillStyle = roofBevel;
+      ctx.beginPath();
+      ctx.moveTo(-42.5, -126.5);
+      ctx.lineTo(42.5, -126.5);
+      ctx.lineTo(45.5, -121.5);
+      ctx.lineTo(-45.5, -121.5);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(24, 30, 42, 0.65)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-41.5, -126.2);
+      ctx.quadraticCurveTo(-50.5, -118.5, -56.5, -104.5);
+      ctx.moveTo(41.5, -126.2);
+      ctx.quadraticCurveTo(50.5, -118.5, 56.5, -104.5);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.34)';
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(-64.5, -87.5);
+      ctx.quadraticCurveTo(-58.5, -104.5, -45.5, -122.0);
+      ctx.moveTo(64.5, -87.5);
+      ctx.quadraticCurveTo(58.5, -104.5, 45.5, -122.0);
+      ctx.stroke();
+
+      const finGrad = ctx.createLinearGradient(0, -133.2, 0, -126.0);
+      finGrad.addColorStop(0, '#1e2430');
+      finGrad.addColorStop(1, '#475569');
+      ctx.fillStyle = finGrad;
+      ctx.beginPath();
+      ctx.moveTo(-2.6, -126.0);
+      ctx.quadraticCurveTo(-0.8, -131.6, 0.4, -133.0);
+      ctx.quadraticCurveTo(1.6, -130.6, 2.8, -126.0);
+      ctx.closePath();
+      ctx.fill();
+
+      const glassGrad = ctx.createLinearGradient(0, -122, 0, -86.5);
+      glassGrad.addColorStop(0, '#090f1c');
+      glassGrad.addColorStop(0.42, '#1d283b');
+      glassGrad.addColorStop(1, '#070b12');
+      ctx.fillStyle = glassGrad;
+      ctx.beginPath();
+      ctx.moveTo(-63.5, -87);
+      ctx.bezierCurveTo(-57.5, -105.5, -50.5, -117.5, -42, -121);
+      ctx.lineTo(42, -121);
+      ctx.bezierCurveTo(50.5, -117.5, 57.5, -105.5, 63.5, -87);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(11, 15, 24, 0.78)';
+      ctx.beginPath();
+      drawRoundRect(ctx, -38, -103.5, 16, 11.5, 5);
+      drawRoundRect(ctx, 22, -103.5, 16, 11.5, 5);
+      ctx.fill();
+
+      const upperDeckGrad = ctx.createLinearGradient(0, -87, 0, -76);
+      upperDeckGrad.addColorStop(0, 'rgba(30, 41, 59, 0.22)');
+      upperDeckGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.12)');
+      upperDeckGrad.addColorStop(1, 'rgba(30, 41, 59, 0)');
+      ctx.fillStyle = upperDeckGrad;
+      ctx.beginPath();
+      ctx.moveTo(-66, -86.5); ctx.lineTo(66, -86.5); ctx.lineTo(60, -76); ctx.lineTo(-60, -76);
+      ctx.closePath(); ctx.fill();
+
+      const lipShadow = ctx.createLinearGradient(0, -83.5, 0, -78.2);
+      lipShadow.addColorStop(0.0, 'rgba(10, 14, 22, 0.55)');
+      lipShadow.addColorStop(1.0, 'rgba(10, 14, 22, 0)');
+      ctx.fillStyle = lipShadow;
+      ctx.beginPath();
+      ctx.moveTo(-62, -82.5);
+      ctx.quadraticCurveTo(0, -85.0, 62, -82.5);
+      ctx.lineTo(60, -78.5);
+      ctx.quadraticCurveTo(0, -80.8, -60, -78.5);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#0a0e16';
+      ctx.beginPath();
+      ctx.moveTo(-64, -86.5);
+      ctx.quadraticCurveTo(0, -89.8, 64, -86.5);
+      ctx.lineTo(61, -82);
+      ctx.quadraticCurveTo(0, -84.8, -61, -82);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = isBraking ? '#ff1b4b' : '#7f1d1d';
+      ctx.beginPath();
+      drawRoundRect(ctx, -19, -84.6, 38, 2.5, 1.25);
+      ctx.fill();
+
+      const pocketGrad = ctx.createLinearGradient(0, -66.8, 0, -49.2);
+      pocketGrad.addColorStop(0.0, 'rgba(15, 23, 42, 0.72)');
+      pocketGrad.addColorStop(0.28, 'rgba(51, 65, 85, 0.36)');
+      pocketGrad.addColorStop(0.75, 'rgba(148, 163, 184, 0.16)');
+      pocketGrad.addColorStop(1.0, 'rgba(226, 232, 240, 0.28)');
+      ctx.fillStyle = pocketGrad;
+      ctx.beginPath();
+      ctx.moveTo(-37, -66); ctx.lineTo(37, -66); ctx.lineTo(31.5, -50); ctx.lineTo(-31.5, -50);
+      ctx.closePath(); ctx.fill();
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
+      ctx.beginPath();
+      drawRoundRect(ctx, -25.4, -63.4, 50.8, 13.0, 2.2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.05;
+      ctx.beginPath();
+      drawRoundRect(ctx, -24.5, -62.8, 49, 11.6, 1.8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.12)';
+      ctx.fillRect(-23.8, -62.2, 47.6, 1.3);
+
+      drawStarEmblem(ctx, 0, -74.5, 6.2, true, 1.45);
+
+      ctx.save();
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(15, 23, 42, 0.38)';
+      ctx.shadowBlur = 1.2;
+      ctx.shadowOffsetY = 0.6;
+      ctx.fillStyle = 'rgba(24, 29, 38, 0.90)';
+      ctx.font = '800 6.5px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('E 55', -48.5, -72.8);
+      ctx.font = 'italic 800 6.2px sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('////AMG', 48.5, -72.8);
+      ctx.restore();
+
+      const drawClippedW211Taillight = (isLeft) => {
+        ctx.save();
+        if (!isLeft) ctx.scale(-1, 1);
+
+        const buildLampPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(-59.5, -79.5);
+          ctx.bezierCurveTo(-74.0, -77.2, -84.0, -67.8, -86.8, -57.2);
+          ctx.bezierCurveTo(-88.0, -52.0, -85.2, -48.6, -78.8, -48.5);
+          ctx.lineTo(-47.0, -48.5);
+          ctx.bezierCurveTo(-50.5, -56.5, -55.0, -68.0, -59.5, -79.5);
+          ctx.closePath();
+        };
+
+        ctx.save();
+        buildLampPath();
+
+        const shellGrad = ctx.createLinearGradient(-86, -79, -47, -48);
+        if (isBraking) {
+          shellGrad.addColorStop(0.0, '#dc2626');
+          shellGrad.addColorStop(0.45, '#b91c1c');
+          shellGrad.addColorStop(1.0, '#880f1c');
+        } else {
+          shellGrad.addColorStop(0.0, '#b91c1c');
+          shellGrad.addColorStop(0.55, '#880f1c');
+          shellGrad.addColorStop(1.0, '#620a14');
+        }
+        ctx.fillStyle = shellGrad;
+        ctx.fill();
+        ctx.clip();
+
+        const upperRibGrad = ctx.createLinearGradient(0, -69.2, 0, -65.2);
+        upperRibGrad.addColorStop(0.0, '#64748b');
+        upperRibGrad.addColorStop(0.35, '#94a3b8');
+        upperRibGrad.addColorStop(0.70, 'rgba(203, 213, 225, 0.55)');
+        upperRibGrad.addColorStop(1.0, '#475569');
+        ctx.fillStyle = upperRibGrad;
+        ctx.beginPath();
+        drawRoundRect(ctx, -72.0, -69.2, 24.5, 4.0, 2.0);
+        ctx.fill();
+
+        if (isHazardBlink) {
+          const amberStripGrad = ctx.createLinearGradient(-72.0, -69.2, -48.5, -65.2);
+          amberStripGrad.addColorStop(0.0, '#f59e0b');
+          amberStripGrad.addColorStop(0.5, '#fbbf24');
+          amberStripGrad.addColorStop(1.0, '#f97316');
+          ctx.fillStyle = amberStripGrad;
+          ctx.beginPath();
+          drawRoundRect(ctx, -71.5, -69.2, 22.5, 4.0, 1.8);
+          ctx.fill();
+        }
+
+        const lowerRibGrad = ctx.createLinearGradient(0, -61.5, 0, -57.3);
+        lowerRibGrad.addColorStop(0.0, '#64748b');
+        lowerRibGrad.addColorStop(0.35, '#94a3b8');
+        lowerRibGrad.addColorStop(0.70, 'rgba(203, 213, 225, 0.55)');
+        lowerRibGrad.addColorStop(1.0, '#475569');
+        ctx.fillStyle = lowerRibGrad;
+        ctx.beginPath();
+        drawRoundRect(ctx, -77.5, -61.5, 33.5, 4.2, 2.1);
+        ctx.fill();
+
+        if (isReverse) {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          drawRoundRect(ctx, -76.5, -61.5, 31.5, 4.2, 2.0);
+          ctx.fill();
+        }
+
+        if (isBraking) {
+          const topGlow = ctx.createRadialGradient(-67, -74.2, 2, -67, -74.2, 19);
+          topGlow.addColorStop(0, 'rgba(255, 100, 112, 0.96)');
+          topGlow.addColorStop(0.5, 'rgba(220, 38, 38, 0.88)');
+          topGlow.addColorStop(1, 'rgba(220, 38, 38, 0)');
+          ctx.fillStyle = topGlow;
+          ctx.fillRect(-90, -82, 46, 13);
+
+          const botGlow = ctx.createRadialGradient(-67, -52.8, 3, -67, -52.8, 27);
+          botGlow.addColorStop(0, 'rgba(255, 100, 112, 0.96)');
+          botGlow.addColorStop(0.55, 'rgba(220, 38, 38, 0.86)');
+          botGlow.addColorStop(1, 'rgba(220, 38, 38, 0)');
+          ctx.fillStyle = botGlow;
+          ctx.fillRect(-90, -57.2, 46, 12);
+        }
+
+        const glossGrad = ctx.createLinearGradient(-84, -79, -54, -52);
+        glossGrad.addColorStop(0.00, 'rgba(255, 255, 255, 0.28)');
+        glossGrad.addColorStop(0.32, 'rgba(255, 255, 255, 0.10)');
+        glossGrad.addColorStop(0.65, 'rgba(255, 255, 255, 0.0)');
+        ctx.fillStyle = glossGrad;
+        ctx.beginPath();
+        ctx.moveTo(-59.5, -79.5);
+        ctx.bezierCurveTo(-74.0, -77.2, -84.0, -67.8, -86.8, -57.2);
+        ctx.lineTo(-76.0, -54.0);
+        ctx.quadraticCurveTo(-70.0, -68.0, -56.0, -74.5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+
+        buildLampPath();
+        ctx.strokeStyle = 'rgba(70, 20, 28, 0.45)';
+        ctx.lineWidth = 0.75;
+        ctx.stroke();
+
+        ctx.restore();
+      };
+      drawClippedW211Taillight(true);
+      drawClippedW211Taillight(false);
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(-88, -44);
+      ctx.quadraticCurveTo(0, -46.2, 88, -44);
+      ctx.stroke();
+
+      const stripGrad = ctx.createLinearGradient(-44, -67.5, 44, -67.5);
+      stripGrad.addColorStop(0.00, '#64748b');
+      stripGrad.addColorStop(0.18, '#e2e8f0');
+      stripGrad.addColorStop(0.50, '#f8fafc');
+      stripGrad.addColorStop(0.82, '#cbd5e1');
+      stripGrad.addColorStop(1.00, '#475569');
+      ctx.fillStyle = stripGrad;
+      ctx.beginPath();
+      ctx.moveTo(-43.5, -67.6);
+      ctx.quadraticCurveTo(0, -68.8, 43.5, -67.6);
+      ctx.lineTo(42.8, -65.7);
+      ctx.quadraticCurveTo(0, -66.9, -42.8, -65.7);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.42)';
+      ctx.lineWidth = 0.65;
+      ctx.beginPath();
+      ctx.moveTo(-42.8, -65.5);
+      ctx.quadraticCurveTo(0, -66.7, 42.8, -65.5);
+      ctx.stroke();
+
+      [-54, -20, 20, 54].forEach(sx => {
+        ctx.fillStyle = '#334155';
+        ctx.beginPath();
+        ctx.arc(sx, -34.5, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+      });
+
+      const diffGrad = ctx.createLinearGradient(0, -25.5, 0, -11);
+      diffGrad.addColorStop(0, '#1f2532');
+      diffGrad.addColorStop(0.4, '#0c1017');
+      diffGrad.addColorStop(1, '#05070b');
+      ctx.fillStyle = diffGrad;
+      ctx.beginPath();
+      ctx.moveTo(-85.5, -12);
+      ctx.lineTo(-82.5, -21.5);
+      ctx.quadraticCurveTo(-78, -25.5, -65, -25.5);
+      ctx.lineTo(65, -25.5);
+      ctx.quadraticCurveTo(78, -25.5, 82.5, -21.5);
+      ctx.lineTo(85.5, -12);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-80, -23);
+      ctx.quadraticCurveTo(0, -26, 80, -23);
+      ctx.stroke();
+
+      ctx.fillStyle = '#1d2432';
+      [-28, 0, 28].forEach(fx => {
+        ctx.beginPath();
+        drawRoundRect(ctx, fx - 1.6, -24.5, 3.2, 11.5, 1);
+        ctx.fill();
+      });
+
+      const drawQuadOvalTips = (baseX) => {
+        for (const offset of [0, 14.5]) {
+          const tx = baseX + offset;
+          const rimGrad = ctx.createLinearGradient(tx, -21.5, tx, -13);
+          rimGrad.addColorStop(0, '#f8fafc');
+          rimGrad.addColorStop(0.5, '#cbd5e1');
+          rimGrad.addColorStop(1, '#64748b');
+          ctx.fillStyle = rimGrad;
+          ctx.beginPath();
+          drawRoundRect(ctx, tx, -21.5, 12.6, 8.2, 4.1);
+          ctx.fill();
+          ctx.fillStyle = '#040609';
+          ctx.beginPath();
+          drawRoundRect(ctx, tx + 1.5, -19.9, 9.6, 5.0, 2.5);
+          ctx.fill();
+        }
+      };
+      drawQuadOvalTips(-71);
+      drawQuadOvalTips(43.5);
+
+      state.exhaustFlashes.forEach(fl => {
+        const fg = ctx.createRadialGradient(fl.x, fl.y, 0.5, fl.x, fl.y, fl.size);
+        fg.addColorStop(0, `rgba(255, 238, 175, ${fl.life * 0.95})`);
+        fg.addColorStop(0.5, `rgba(255, 130, 35, ${fl.life * 0.72})`);
+        fg.addColorStop(1, 'rgba(255, 80, 0, 0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(fl.x, fl.y, fl.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      state.puffs.forEach(p => {
+        const g = ctx.createRadialGradient(p.x, p.y, 0.5, p.x, p.y, p.size);
+        const a = Math.max(0, p.life * p.alpha);
+        g.addColorStop(0, `rgba(235, 240, 246, ${a})`);
+        g.addColorStop(1, 'rgba(203, 213, 225, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.restore();
+    }
+
+    // 1st-Person Interior View
+    function drawW211CockpitView(pitchOffset = 0) {
+      const vibY = state.chassisOffsetY * 0.45;
+      const dashTopY = H * 0.56 + vibY + pitchOffset;
+      const wheelCX = W * 0.34;
+      const wheelCY = H * 0.81 + vibY + pitchOffset;
+      const wheelR = Math.min(W * 0.236, H * 0.285);
+
+      ctx.save();
+
+      ctx.save();
+      const buildV58HoodPath = () => {
+        ctx.beginPath();
+        ctx.moveTo(0, dashTopY + 10);
+        ctx.bezierCurveTo(W * 0.24, dashTopY - 32, W * 0.72, dashTopY - 34, W, dashTopY + 10);
+        ctx.closePath();
+      };
+
+      const hoodGrad = ctx.createLinearGradient(0, dashTopY - 38, 0, dashTopY + 12);
+      hoodGrad.addColorStop(0.0, '#f1f5f9');
+      hoodGrad.addColorStop(0.42, '#cbd5e1');
+      hoodGrad.addColorStop(0.85, '#94a3b8');
+      hoodGrad.addColorStop(1.0, '#64748b');
+      buildV58HoodPath();
+      ctx.fillStyle = hoodGrad;
+      ctx.fill();
+
+      ctx.clip();
+
+      const hoodSheen = ctx.createLinearGradient(0, 0, W, 0);
+      hoodSheen.addColorStop(0.00, 'rgba(241, 245, 249, 0.08)');
+      hoodSheen.addColorStop(0.22, 'rgba(241, 245, 249, 0.14)');
+      hoodSheen.addColorStop(0.49, 'rgba(255, 255, 255, 0.24)');
+      hoodSheen.addColorStop(0.78, 'rgba(241, 245, 249, 0.14)');
+      hoodSheen.addColorStop(1.00, 'rgba(241, 245, 249, 0.08)');
+      ctx.fillStyle = hoodSheen;
+      ctx.fillRect(0, dashTopY - 38, W, 52);
+
+      const noseGlow = ctx.createRadialGradient(W * 0.49, dashTopY - 22, 3, W * 0.49, dashTopY - 12, W * 0.30);
+      noseGlow.addColorStop(0.00, 'rgba(255, 255, 255, 0.26)');
+      noseGlow.addColorStop(0.55, 'rgba(226, 232, 240, 0.08)');
+      noseGlow.addColorStop(1.00, 'rgba(226, 232, 240, 0)');
+      ctx.fillStyle = noseGlow;
+      ctx.fillRect(0, dashTopY - 38, W, 52);
+
+      ctx.restore();
+
+      const ornX = W * 0.49;
+      const ornR = 5.4;
+      const hoodEdgeY = dashTopY - 22.5;
+      const ornY = hoodEdgeY - 8.5;
+
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.ellipse(ornX, hoodEdgeY + 0.6, 5.2, 2.0, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.ellipse(ornX, hoodEdgeY - 0.1, 4.0, 1.35, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const stalkGrad = ctx.createLinearGradient(ornX - 2.0, 0, ornX + 2.0, 0);
+      stalkGrad.addColorStop(0.0, '#475569');
+      stalkGrad.addColorStop(0.45, '#f8fafc');
+      stalkGrad.addColorStop(1.0, '#334155');
+      ctx.fillStyle = stalkGrad;
+      ctx.fillRect(ornX - 1.5, ornY + ornR - 1.0, 3.0, (hoodEdgeY - (ornY + ornR - 1.0)) + 0.8);
+
+      drawStarEmblem(ctx, ornX, ornY, ornR, false, 1.3);
+
+      const headGrad = ctx.createLinearGradient(0, 0, 0, H * 0.088);
+      headGrad.addColorStop(0.0, '#12151b');
+      headGrad.addColorStop(0.6, '#1d222b');
+      headGrad.addColorStop(1.0, '#0f1218');
+      ctx.fillStyle = headGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(W, 0);
+      ctx.lineTo(W, H * 0.072);
+      ctx.quadraticCurveTo(W * 0.50, H * 0.048, 0, H * 0.072);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(203, 213, 225, 0.14)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, H * 0.072);
+      ctx.quadraticCurveTo(W * 0.50, H * 0.048, W, H * 0.072);
+      ctx.stroke();
+
+      const mirW = W * 0.22;
+      const mirH = H * 0.064;
+      const mirX = W * 0.50 - mirW / 2;
+      const mirY = H * 0.082;
+      ctx.fillStyle = '#0e1117';
+      ctx.beginPath();
+      ctx.moveTo(W * 0.50 - 7, H * 0.032);
+      ctx.lineTo(W * 0.50 + 7, H * 0.032);
+      ctx.lineTo(W * 0.50 + 4, mirY + 2);
+      ctx.lineTo(W * 0.50 - 4, mirY + 2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#141820';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      drawRoundRect(ctx, mirX, mirY, mirW, mirH, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.save();
+      ctx.beginPath();
+      drawRoundRect(ctx, mirX + 2.5, mirY + 2.5, mirW - 5, mirH - 5, 8);
+      ctx.clip();
+      const mSky = ctx.createLinearGradient(0, mirY, 0, mirY + mirH);
+      mSky.addColorStop(0.0, '#2563eb');
+      mSky.addColorStop(0.48, '#93c5fd');
+      mSky.addColorStop(0.54, '#334155');
+      mSky.addColorStop(1.0, '#0f172a');
+      ctx.fillStyle = mSky;
+      ctx.fillRect(mirX, mirY, mirW, mirH);
+      ctx.fillStyle = 'rgba(255,255,255,0.20)';
+      ctx.beginPath();
+      ctx.moveTo(mirX + mirW * 0.42, mirY + mirH * 0.54);
+      ctx.lineTo(mirX + mirW * 0.58, mirY + mirH * 0.54);
+      ctx.lineTo(mirX + mirW * 0.78, mirY + mirH);
+      ctx.lineTo(mirX + mirW * 0.22, mirY + mirH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      const dashGrad = ctx.createLinearGradient(0, dashTopY - H * 0.06, 0, H);
+      dashGrad.addColorStop(0.00, '#2d333f');
+      dashGrad.addColorStop(0.18, '#1b1f27');
+      dashGrad.addColorStop(0.55, '#11141a');
+      dashGrad.addColorStop(1.00, '#090b0f');
+      ctx.fillStyle = dashGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, dashTopY + H * 0.024);
+      ctx.bezierCurveTo(W * 0.12, dashTopY + H * 0.002, W * 0.20, dashTopY - H * 0.050, W * 0.33, dashTopY - H * 0.052);
+      ctx.bezierCurveTo(W * 0.44, dashTopY - H * 0.052, W * 0.50, dashTopY - H * 0.012, W * 0.62, dashTopY + H * 0.002);
+      ctx.bezierCurveTo(W * 0.76, dashTopY + H * 0.014, W * 0.89, dashTopY + H * 0.020, W, dashTopY + H * 0.024);
+      ctx.lineTo(W, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.20)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, dashTopY + H * 0.024);
+      ctx.bezierCurveTo(W * 0.12, dashTopY + H * 0.002, W * 0.20, dashTopY - H * 0.050, W * 0.33, dashTopY - H * 0.052);
+      ctx.bezierCurveTo(W * 0.44, dashTopY - H * 0.052, W * 0.50, dashTopY - H * 0.012, W * 0.62, dashTopY + H * 0.002);
+      ctx.bezierCurveTo(W * 0.76, dashTopY + H * 0.014, W * 0.89, dashTopY + H * 0.020, W, dashTopY + H * 0.024);
+      ctx.stroke();
+
+      const binnW = wheelR * 2.08;
+      const binnH = wheelR * 1.06;
+      const binnX = wheelCX - binnW / 2;
+      const binnY = dashTopY - 5;
+      const binnGrad = ctx.createLinearGradient(binnX, binnY, binnX, binnY + binnH);
+      binnGrad.addColorStop(0.0, '#222732');
+      binnGrad.addColorStop(0.28, '#13161d');
+      binnGrad.addColorStop(1.0, '#0a0c10');
+      ctx.fillStyle = binnGrad;
+      ctx.beginPath();
+      drawRoundRect(ctx, binnX, binnY, binnW, binnH, [44, 44, 16, 16]);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.beginPath();
+      drawRoundRect(ctx, binnX + 8, binnY + 9, binnW - 16, binnH - 18, [34, 34, 10, 10]);
+      ctx.fillStyle = '#07090d';
+      ctx.fill();
+      ctx.clip();
+
+      const rpmNorm = Math.min(1, state.rpm / 7000);
+      const spdNorm = Math.min(1, Math.abs(state.speedMs * 3.6) / 320);
+      const miniY = binnY + binnH * 0.44;
+      const drawMiniAmgDial = (mx, mr, ratio) => {
+        const face = ctx.createRadialGradient(mx, miniY - mr * 0.2, 1, mx, miniY, mr);
+        face.addColorStop(0, '#94a3b8');
+        face.addColorStop(0.75, '#475569');
+        face.addColorStop(1, '#1e293b');
+        ctx.fillStyle = face;
+        ctx.beginPath(); ctx.arc(mx, miniY, mr, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 0.9; ctx.stroke();
+        const a = Math.PI * 0.75 + ratio * Math.PI * 1.5;
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(mx, miniY); ctx.lineTo(mx + Math.cos(a) * mr * 0.78, miniY + Math.sin(a) * mr * 0.78); ctx.stroke();
+      };
+      drawMiniAmgDial(wheelCX - wheelR * 0.54, wheelR * 0.20, 0.72);
+      drawMiniAmgDial(wheelCX, wheelR * 0.275, spdNorm);
+      drawMiniAmgDial(wheelCX + wheelR * 0.54, wheelR * 0.20, rpmNorm);
+
+      const recessShade = ctx.createLinearGradient(0, binnY + 6, 0, binnY + binnH * 0.65);
+      recessShade.addColorStop(0, 'rgba(0,0,0,0.68)');
+      recessShade.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = recessShade;
+      ctx.fillRect(binnX, binnY, binnW, binnH);
+      ctx.restore();
+
+      const csX = W * 0.625;
+      const csW = W * 0.285;
+      const ventPodY = dashTopY + 8;
+      const ventPodH = 24;
+
+      ctx.fillStyle = '#151921';
+      ctx.strokeStyle = 'rgba(203, 213, 225, 0.22)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      drawRoundRect(ctx, csX, ventPodY, csW, ventPodH, [12, 12, 4, 4]);
+      ctx.fill();
+      ctx.stroke();
+
+      const drawVent = (vx, vy, vw, vh) => {
+        ctx.fillStyle = '#090c11';
+        ctx.beginPath(); drawRoundRect(ctx, vx, vy, vw, vh, 2.5); ctx.fill();
+        ctx.strokeStyle = '#334155'; ctx.lineWidth = 0.85;
+        for (let l = 1; l <= 3; l++) {
+          ctx.beginPath(); ctx.moveTo(vx + 2, vy + (vh / 4) * l); ctx.lineTo(vx + vw - 2, vy + (vh / 4) * l); ctx.stroke();
+        }
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(vx + vw * 0.44, vy + vh * 0.42, vw * 0.14, 2.0);
+      };
+      const vW = (csW - 18) / 2;
+      drawVent(csX + 6, ventPodY + 4, vW, 16);
+      drawVent(csX + 12 + vW, ventPodY + 4, vW, 16);
+
+      const woodY = ventPodY + ventPodH + 4;
+      const woodH = 12;
+      const lowPodY = woodY + woodH + 3;
+      const lowPodH = Math.max(26, H - lowPodY);
+
+      ctx.fillStyle = '#12161e';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      drawRoundRect(ctx, csX, lowPodY, csW, lowPodH, [4, 4, 0, 0]);
+      ctx.fill();
+      ctx.stroke();
+
+      const scrH = Math.max(20, lowPodH - 18);
+      ctx.fillStyle = '#0b1220';
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      drawRoundRect(ctx, csX + 8, lowPodY + 5, csW - 16, scrH, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      const scrGlow = ctx.createLinearGradient(0, lowPodY + 5, 0, lowPodY + 5 + scrH);
+      scrGlow.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
+      scrGlow.addColorStop(1, 'rgba(15, 23, 42, 0.85)');
+      ctx.fillStyle = scrGlow;
+      ctx.fillRect(csX + 11, lowPodY + 7, csW - 22, Math.max(10, scrH - 4));
+      ctx.fillStyle = '#bae6fd';
+      ctx.font = '800 7.2px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('COMAND AMG', csX + csW / 2, lowPodY + 5 + scrH / 2 + 2.5);
+
+      const leftWoodEnd = Math.max(0, binnX + 6);
+      if (leftWoodEnd > 4) {
+        const lwGrad = ctx.createLinearGradient(0, woodY, leftWoodEnd, woodY + woodH);
+        lwGrad.addColorStop(0.0, '#a67635');
+        lwGrad.addColorStop(0.55, '#e3be76');
+        lwGrad.addColorStop(1.0, '#b5843f');
+        ctx.fillStyle = lwGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, woodY + 2.5);
+        ctx.quadraticCurveTo(leftWoodEnd * 0.5, woodY - 1.2, leftWoodEnd, woodY + 0.5);
+        ctx.lineTo(leftWoodEnd, woodY + woodH - 0.5);
+        ctx.quadraticCurveTo(leftWoodEnd * 0.5, woodY + woodH - 1.2, 0, woodY + woodH + 2.0);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255, 250, 228, 0.45)';
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.moveTo(0, woodY + 3.8);
+        ctx.quadraticCurveTo(leftWoodEnd * 0.5, woodY + 0.2, leftWoodEnd - 1, woodY + 1.8);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.moveTo(0, woodY + woodH + 2.2);
+        ctx.quadraticCurveTo(leftWoodEnd * 0.5, woodY + woodH - 1.0, leftWoodEnd, woodY + woodH - 0.3);
+        ctx.stroke();
+      }
+
+      const rightWoodStart = Math.max(binnX + binnW - 4, csX - 18);
+      const rwGrad = ctx.createLinearGradient(rightWoodStart, woodY, W, woodY + woodH);
+      rwGrad.addColorStop(0.0, '#b5843f');
+      rwGrad.addColorStop(0.35, '#e8c785');
+      rwGrad.addColorStop(0.70, '#c69952');
+      rwGrad.addColorStop(1.0, '#9c6e2f');
+      ctx.fillStyle = rwGrad;
+      ctx.beginPath();
+      ctx.moveTo(rightWoodStart, woodY + 1.2);
+      ctx.quadraticCurveTo(rightWoodStart + (W - rightWoodStart) * 0.5, woodY - 2.0, W, woodY + 2.4);
+      ctx.lineTo(W, woodY + woodH + 2.2);
+      ctx.quadraticCurveTo(rightWoodStart + (W - rightWoodStart) * 0.5, woodY + woodH - 2.0, rightWoodStart, woodY + woodH + 1.0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255, 250, 228, 0.45)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(rightWoodStart + 1, woodY + 2.6);
+      ctx.quadraticCurveTo(rightWoodStart + (W - rightWoodStart) * 0.5, woodY - 0.6, W, woodY + 3.8);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(rightWoodStart, woodY + woodH + 1.2);
+      ctx.quadraticCurveTo(rightWoodStart + (W - rightWoodStart) * 0.5, woodY + woodH - 1.8, W, woodY + woodH + 2.4);
+      ctx.stroke();
+
+      ctx.fillStyle = '#0c0f14';
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      drawRoundRect(ctx, W * 0.025, ventPodY + 2, W * 0.105, 19, 3.5);
+      ctx.fill(); ctx.stroke();
+      for (let i = 1; i <= 3; i++) {
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(W * 0.030, ventPodY + 2 + i * 4.7);
+        ctx.lineTo(W * 0.125, ventPodY + 2 + i * 4.7);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(W * 0.072, ventPodY + 10, 8, 2.2);
+
+      const swX = W * 0.078, swY = woodY + woodH + 20;
+      ctx.fillStyle = '#141820';
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.arc(swX, swY, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.moveTo(swX - 6, swY); ctx.lineTo(swX + 6, swY); ctx.stroke();
+
+      ctx.save();
+      ctx.translate(wheelCX, wheelCY);
+      ctx.rotate(state.steerAngle);
+
+      const rimThick = Math.max(10.5, wheelR * 0.172);
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.50)';
+      ctx.lineWidth = rimThick + 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 3.5, wheelR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = '#1b1f27';
+      ctx.lineWidth = rimThick;
+      ctx.beginPath();
+      ctx.arc(0, 0, wheelR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(203, 213, 225, 0.14)';
+      ctx.lineWidth = rimThick * 0.32;
+      ctx.beginPath(); ctx.arc(0, 0, wheelR - rimThick * 0.18, Math.PI * 0.80, Math.PI * 1.20); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, wheelR - rimThick * 0.18, -Math.PI * 0.20, Math.PI * 0.20); ctx.stroke();
+
+      const woodRimGrad = ctx.createLinearGradient(-wheelR, -wheelR, wheelR, wheelR);
+      woodRimGrad.addColorStop(0.00, '#b5843f');
+      woodRimGrad.addColorStop(0.28, '#f0d290');
+      woodRimGrad.addColorStop(0.58, '#c69952');
+      woodRimGrad.addColorStop(1.00, '#e8c785');
+      ctx.strokeStyle = woodRimGrad;
+      ctx.lineWidth = rimThick * 0.88;
+      ctx.beginPath(); ctx.arc(0, 0, wheelR, -Math.PI * 0.78, -Math.PI * 0.22); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, wheelR, Math.PI * 0.22, Math.PI * 0.78); ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 252, 232, 0.42)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(0, 0, wheelR - rimThick * 0.16, -Math.PI * 0.74, -Math.PI * 0.26); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, wheelR - rimThick * 0.16, Math.PI * 0.26, Math.PI * 0.74); ctx.stroke();
+
+      ctx.fillStyle = '#1e222b';
+      ctx.beginPath();
+      ctx.moveTo(-wheelR * 0.90, -wheelR * 0.15);
+      ctx.quadraticCurveTo(-wheelR * 0.45, -wheelR * 0.10, wheelR * 0.90, -wheelR * 0.15);
+      ctx.lineTo(wheelR * 0.84, wheelR * 0.24);
+      ctx.quadraticCurveTo(0, wheelR * 0.30, -wheelR * 0.84, wheelR * 0.24);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(-wheelR * 0.22, wheelR * 0.20);
+      ctx.lineTo(-wheelR * 0.50, wheelR * 0.88);
+      ctx.lineTo(-wheelR * 0.25, wheelR * 0.91);
+      ctx.lineTo(-wheelR * 0.03, wheelR * 0.30);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(wheelR * 0.22, wheelR * 0.20);
+      ctx.lineTo(wheelR * 0.50, wheelR * 0.88);
+      ctx.lineTo(wheelR * 0.25, wheelR * 0.91);
+      ctx.lineTo(wheelR * 0.03, wheelR * 0.30);
+      ctx.closePath();
+      ctx.fill();
+
+      const padGrad = ctx.createRadialGradient(-wheelR * 0.10, -wheelR * 0.08, wheelR * 0.05, 0, wheelR * 0.04, wheelR * 0.48);
+      padGrad.addColorStop(0.0, '#323946');
+      padGrad.addColorStop(0.62, '#1c2028');
+      padGrad.addColorStop(1.0, '#101318');
+      ctx.fillStyle = padGrad;
+      ctx.beginPath();
+      ctx.moveTo(-wheelR * 0.40, -wheelR * 0.15);
+      ctx.quadraticCurveTo(0, -wheelR * 0.22, wheelR * 0.40, -wheelR * 0.15);
+      ctx.bezierCurveTo(wheelR * 0.46, wheelR * 0.06, wheelR * 0.38, wheelR * 0.36, wheelR * 0.24, wheelR * 0.38);
+      ctx.quadraticCurveTo(0, wheelR * 0.42, -wheelR * 0.24, wheelR * 0.38);
+      ctx.bezierCurveTo(-wheelR * 0.38, wheelR * 0.36, -wheelR * 0.46, wheelR * 0.06, -wheelR * 0.40, -wheelR * 0.15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      const drawOvalButtonPod = (bx) => {
+        ctx.fillStyle = '#12161d';
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.ellipse(bx, wheelR * 0.03, wheelR * 0.145, wheelR * 0.115, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath(); ctx.arc(bx - wheelR * 0.045, wheelR * 0.00, 1.9, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(bx + wheelR * 0.045, wheelR * 0.00, 1.9, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(bx - wheelR * 0.045, wheelR * 0.065, 1.9, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(bx + wheelR * 0.045, wheelR * 0.065, 1.9, 0, Math.PI * 2); ctx.fill();
+      };
+      drawOvalButtonPod(-wheelR * 0.56);
+      drawOvalButtonPod(wheelR * 0.56);
+
+      ctx.fillStyle = '#0c0f14';
+      ctx.beginPath();
+      ctx.arc(0, wheelR * 0.06, wheelR * 0.195, 0, Math.PI * 2);
+      ctx.fill();
+      drawStarEmblem(ctx, 0, wheelR * 0.06, wheelR * 0.18, false, 1.75);
+
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function drawScene() {
+      try {
+        const vr = el.viewport.getBoundingClientRect();
+        const cr = el.midClusterBar.getBoundingClientRect();
+        if (Math.abs(vr.width - W) > 1 || Math.abs(vr.height - H) > 1 || Math.abs(cr.width - CW) > 1 || Math.abs(cr.height - CH) > 1) {
+          resizeCanvas();
+        }
+        const isCockpit = state.cameraMode === 'COCKPIT';
+        const pitchOffset = isCockpit ? (state.brake * 3.2 - state.throttle * 2.4) : 0;
+        drawMountainRoad(isCockpit, pitchOffset);
+        if (isCockpit) drawW211CockpitView(pitchOffset);
+        else drawW211RearView();
+        cCtx.clearRect(0, 0, CW, CH);
+        // Shift cluster slightly left so it never overlaps the right-side circular ENGINE START/STOP button
+        const availW = Math.max(180, CW - 76);
+        const clusterScale = Math.max(0.70, Math.min(1.08, Math.min(availW / 270, CH / 96)));
+        drawW211AmgCluster(cCtx, availW * 0.49, CH * 0.48, clusterScale);
+      } catch (err) {}
+    }
+
+    let lastTime = 0;
+    function loop(ts) {
+      try {
+        if (!lastTime) lastTime = ts;
+        const dt = Math.min(0.05, (ts - lastTime) / 1000);
+        lastTime = ts;
+        updatePhysics(dt);
+        drawScene();
+      } catch (err) {}
+      requestAnimationFrame(loop);
+    }
+
+    function bootSimulator() {
+      try {
+        if (el.root && el.root.dataset.mounted === 'true') return;
+        if (el.root) el.root.dataset.mounted = 'true';
+        resizeCanvas();
+        updateEngineBadge();
+        syncKnobVisual(state.gear);
+        drawScene();
+        requestAnimationFrame(loop);
+      } catch (err) {
+        showRenderGuardError(err);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', bootSimulator);
+    window.addEventListener('load', bootSimulator);
+  </script>
+</body>
+</html>
