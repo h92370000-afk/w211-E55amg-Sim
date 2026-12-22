@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>W211 E55 AMG 수동변속 시뮬레이터 v84</title>
+  <title>W211 E55 AMG 수동변속 시뮬레이터 v86</title>
   <style>
     * {
       box-sizing: border-box;
@@ -684,7 +684,7 @@
 </head>
 <body>
   <div class="app" id="game-root">
-    <!-- 1. Top Bar: ON/OFF badge moved to VERY LEFT, old 시동(I) button removed -->
+    <!-- 1. Top Bar: ON/OFF badge on far left -->
     <header class="topbar">
       <div class="top-group">
         <div class="pill off" id="engine-badge">
@@ -867,7 +867,7 @@
     }
 
     // =========================================================================
-    // 1. Real W211 E55 AMG Specs & Simulation State (v84)
+    // 1. Real W211 E55 AMG Specs & Simulation State (v86)
     // =========================================================================
     const SPECS = {
       mass: 1922,
@@ -949,6 +949,7 @@
       isShiftAnimating: false,
       lastGearFrom: 0,
       clutchWasDisengaged: true,
+      shiftEngageTimer: 0,
       prevClutch: 0,
       prevInBite: false,
       lastBiteToast: 0,
@@ -1133,7 +1134,7 @@
     const gearHitButtons = Array.from(document.querySelectorAll('.gear-slot-hit'));
 
     // =========================================================================
-    // 2. Clean Cross-Plane V8 Web Audio Engine (v84)
+    // 2. Clean Cross-Plane V8 Web Audio Engine (v86: Zero Pops / No Chime)
     // =========================================================================
     const V8_AUDIO = {
       idleLfoMaxRpm: 1250,
@@ -1290,7 +1291,7 @@
           this.highCut.gain.value = V8_AUDIO.highCutGainDb;
 
           this.masterGain = this.ctx.createGain();
-          this.masterGain.gain.value = 2.65;
+          this.masterGain.gain.value = 2.55;
 
           this.engineGain = this.ctx.createGain();
           this.engineGain.gain.value = 0;
@@ -1437,7 +1438,7 @@
 
           if (this.masterGain && this.masterGain.gain) {
             this.masterGain.gain.cancelScheduledValues(now);
-            this.masterGain.gain.setTargetAtTime(2.65, now, 0.025);
+            this.masterGain.gain.setTargetAtTime(2.55, now, 0.025);
           }
           if (this.relayGain && this.relayGain.gain) {
             this.relayGain.gain.cancelScheduledValues(now);
@@ -1518,17 +1519,17 @@
               const spdScale = Math.min(1, (absKmh - 18) / 95);
               const targetScreechVol = 0.055 * brakeNorm * (0.45 + 0.55 * spdScale);
               const targetScreechHz = 1240 + spdScale * 680 + brakeNorm * 240;
-              this.screechFilter.frequency.setTargetAtTime(targetScreechHz, now, 0.04);
-              this.screechGain.gain.setTargetAtTime(targetScreechVol, now, 0.035);
+              this.screechFilter.frequency.setTargetAtTime(targetScreechHz, now, 0.05);
+              this.screechGain.gain.setTargetAtTime(targetScreechVol, now, 0.045);
             } else {
-              this.screechGain.gain.setTargetAtTime(0, now, 0.045);
+              this.screechGain.gain.setTargetAtTime(0, now, 0.055);
             }
           }
 
           if (!activeMode || rpm < 95) {
-            this.engineGain.gain.setTargetAtTime(0, now, 0.08);
-            this.burbleLfoGain.gain.setTargetAtTime(0, now, 0.05);
-            this.burblePulseGain.gain.setTargetAtTime(0, now, 0.05);
+            this.engineGain.gain.setTargetAtTime(0, now, 0.09);
+            this.burbleLfoGain.gain.setTargetAtTime(0, now, 0.06);
+            this.burblePulseGain.gain.setTargetAtTime(0, now, 0.06);
             return;
           }
 
@@ -1542,17 +1543,17 @@
             ? Math.max(18, (rpm / 780) * 38)
             : idleBaseHz + Math.pow(rpmNorm, 0.94) * 86;
 
-          this.subOsc.frequency.setTargetAtTime(Math.max(19, coreHz * 0.5), now, 0.032);
-          this.mainOsc.frequency.setTargetAtTime(coreHz, now, 0.032);
-          this.octaveOsc.frequency.setTargetAtTime(coreHz * 2.0, now, 0.032);
-          this.tigerOsc.frequency.setTargetAtTime(coreHz * 1.5, now, 0.032);
+          this.subOsc.frequency.setTargetAtTime(Math.max(19, coreHz * 0.5), now, 0.045);
+          this.mainOsc.frequency.setTargetAtTime(coreHz, now, 0.045);
+          this.octaveOsc.frequency.setTargetAtTime(coreHz * 2.0, now, 0.045);
+          this.tigerOsc.frequency.setTargetAtTime(coreHz * 1.5, now, 0.045);
 
           const subMix = V8_AUDIO.subHarmonicMix * (1 - highRpmTaper * 0.60);
-          this.subGain.gain.setTargetAtTime(Math.max(0.45, subMix), now, 0.06);
+          this.subGain.gain.setTargetAtTime(Math.max(0.45, subMix), now, 0.085);
 
           const upperScale = Math.max(0.08, 1 - rpmNorm * 0.72);
-          this.tigerGain.gain.setTargetAtTime(activeMode === 'STOPPING' ? 0.010 : (0.14 + highRpmTaper * 0.05) * upperScale, now, 0.05);
-          this.octaveGain.gain.setTargetAtTime(activeMode === 'STOPPING' ? 0.006 : (0.08 + highRpmTaper * 0.05) * upperScale, now, 0.05);
+          this.tigerGain.gain.setTargetAtTime(activeMode === 'STOPPING' ? 0.010 : (0.14 + highRpmTaper * 0.05) * upperScale, now, 0.065);
+          this.octaveGain.gain.setTargetAtTime(activeMode === 'STOPPING' ? 0.006 : (0.08 + highRpmTaper * 0.05) * upperScale, now, 0.065);
 
           const isIdleZone = rpm <= V8_AUDIO.idleLfoMaxRpm && throttle < 0.08;
           const burbleMix = isHighSpeedNeutral
@@ -1561,34 +1562,34 @@
               ? 1
               : Math.max(0, 1 - (rpm - V8_AUDIO.idleLfoMaxRpm) / 850) * (1 - Math.min(1, throttle * 3.5)));
 
-          this.burbleLfo.frequency.setTargetAtTime(4.8, now, 0.07);
-          this.burbleLfoGain.gain.setTargetAtTime(activeMode === 'STOPPING' ? 0.04 : 0.22 * burbleMix, now, 0.05);
-          this.burblePulseOsc.frequency.setTargetAtTime(2.5, now, 0.07);
-          this.burblePulseGain.gain.setTargetAtTime(activeMode === 'STOPPING' ? 10 : 34 * burbleMix, now, 0.05);
+          this.burbleLfo.frequency.setTargetAtTime(4.8, now, 0.08);
+          this.burbleLfoGain.gain.setTargetAtTime(activeMode === 'STOPPING' ? 0.04 : 0.22 * burbleMix, now, 0.07);
+          this.burblePulseOsc.frequency.setTargetAtTime(2.5, now, 0.08);
+          this.burblePulseGain.gain.setTargetAtTime(activeMode === 'STOPPING' ? 10 : 34 * burbleMix, now, 0.07);
 
           const targetLpf = activeMode === 'STOPPING'
             ? Math.max(110, 275 * Math.min(1, rpm / 780))
             : V8_AUDIO.lpfIdleHz + (V8_AUDIO.lpfMaxHz - V8_AUDIO.lpfIdleHz) * Math.pow(rpmNorm, 0.80) + (isHighSpeedNeutral ? speedNorm * 220 : 0);
-          this.lowFilter.frequency.setTargetAtTime(Math.min(1480, targetLpf + throttle * 55), now, 0.05);
+          this.lowFilter.frequency.setTargetAtTime(Math.min(1480, targetLpf + throttle * 55), now, 0.075);
 
           const dynamicLowShelfDb = V8_AUDIO.lowShelfGainDb - highRpmTaper * 4.8;
-          this.lowShelf.frequency.setTargetAtTime(V8_AUDIO.lowShelfFreq, now, 0.08);
-          this.lowShelf.gain.setTargetAtTime(dynamicLowShelfDb, now, 0.08);
-          this.baritonePeak.frequency.setTargetAtTime(V8_AUDIO.baritoneFreq, now, 0.08);
-          this.baritonePeak.gain.setTargetAtTime(V8_AUDIO.baritoneGainDb, now, 0.08);
-          this.midScoop.frequency.setTargetAtTime(V8_AUDIO.midScoopFreq, now, 0.08);
-          this.midScoop.gain.setTargetAtTime(V8_AUDIO.midScoopGainDb, now, 0.08);
-          this.highCut.frequency.setTargetAtTime(V8_AUDIO.highCutFreq, now, 0.08);
-          this.highCut.gain.setTargetAtTime(V8_AUDIO.highCutGainDb + highRpmTaper * 1.8, now, 0.08);
+          this.lowShelf.frequency.setTargetAtTime(V8_AUDIO.lowShelfFreq, now, 0.09);
+          this.lowShelf.gain.setTargetAtTime(dynamicLowShelfDb, now, 0.09);
+          this.baritonePeak.frequency.setTargetAtTime(V8_AUDIO.baritoneFreq, now, 0.09);
+          this.baritonePeak.gain.setTargetAtTime(V8_AUDIO.baritoneGainDb, now, 0.09);
+          this.midScoop.frequency.setTargetAtTime(V8_AUDIO.midScoopFreq, now, 0.09);
+          this.midScoop.gain.setTargetAtTime(V8_AUDIO.midScoopGainDb, now, 0.09);
+          this.highCut.frequency.setTargetAtTime(V8_AUDIO.highCutFreq, now, 0.09);
+          this.highCut.gain.setTargetAtTime(V8_AUDIO.highCutGainDb + highRpmTaper * 1.8, now, 0.09);
 
           const roadNoiseFloor = isHighSpeedNeutral ? (0.04 + speedNorm * 0.07) : (speedNorm * 0.02);
-          this.noiseFilter.frequency.setTargetAtTime(Math.min(340, 145 + rpmNorm * 130 + throttle * 45 + speedNorm * 150), now, 0.06);
-          this.noiseGain.gain.setTargetAtTime(Math.min(0.11, 0.045 + rpmNorm * 0.015 + throttle * 0.025 + roadNoiseFloor), now, 0.06);
+          this.noiseFilter.frequency.setTargetAtTime(Math.min(340, 145 + rpmNorm * 130 + throttle * 45 + speedNorm * 150), now, 0.08);
+          this.noiseGain.gain.setTargetAtTime(Math.min(0.11, 0.045 + rpmNorm * 0.015 + throttle * 0.025 + roadNoiseFloor), now, 0.08);
 
           const stoppingFade = activeMode === 'STOPPING' ? Math.max(0, Math.min(1, rpm / 760)) : 1;
           const neutralFloor = isHighSpeedNeutral ? (0.34 + speedNorm * 0.22) : 0;
           const vol = Math.max(neutralFloor, (0.50 + rpmNorm * 0.15 + throttle * 0.09) * stoppingFade);
-          this.engineGain.gain.setTargetAtTime(vol, now, 0.045);
+          this.engineGain.gain.setTargetAtTime(vol, now, 0.07);
         } catch (err) {}
       }
 
@@ -1599,14 +1600,14 @@
 
           const thump = this.ctx.createOscillator();
           const thumpG = this.ctx.createGain();
-          const basePitch = 84 + Math.random() * 58;
+          const basePitch = 84 + Math.random() * 52;
           thump.type = Math.random() < 0.65 ? 'sine' : 'triangle';
           thump.frequency.setValueAtTime(basePitch, now);
           thump.frequency.exponentialRampToValueAtTime(24, now + 0.09 + Math.random() * 0.04);
 
-          const thumpVol = Math.min(1.05, (0.70 + Math.random() * 0.30) * intensity);
+          const thumpVol = Math.min(0.72, (0.48 + Math.random() * 0.22) * intensity);
           thumpG.gain.setValueAtTime(0.001, now);
-          thumpG.gain.linearRampToValueAtTime(thumpVol, now + 0.004);
+          thumpG.gain.linearRampToValueAtTime(thumpVol, now + 0.008);
           thumpG.gain.exponentialRampToValueAtTime(0.001, now + 0.12 + Math.random() * 0.05);
 
           thump.connect(thumpG);
@@ -1617,16 +1618,16 @@
           const crack = this.ctx.createBufferSource();
           crack.buffer = this.whiteNoiseBuf;
           const offset = Math.random() * 0.45;
-          const dur = 0.055 + Math.random() * 0.075;
+          const dur = 0.05 + Math.random() * 0.065;
           const filt = this.ctx.createBiquadFilter();
           filt.type = 'bandpass';
-          filt.frequency.setValueAtTime(520 + Math.random() * 780, now);
-          filt.Q.setValueAtTime(1.1 + Math.random() * 1.1, now);
+          filt.frequency.setValueAtTime(520 + Math.random() * 680, now);
+          filt.Q.setValueAtTime(1.2 + Math.random() * 1.0, now);
 
           const crackG = this.ctx.createGain();
-          const crackVol = Math.min(0.88, (0.52 + Math.random() * 0.32) * intensity);
+          const crackVol = Math.min(0.58, (0.34 + Math.random() * 0.20) * intensity);
           crackG.gain.setValueAtTime(0.001, now);
-          crackG.gain.linearRampToValueAtTime(crackVol, now + 0.003);
+          crackG.gain.linearRampToValueAtTime(crackVol, now + 0.006);
           crackG.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
           crack.connect(filt);
@@ -1692,7 +1693,7 @@
           band.frequency.value = 950;
           band.Q.value = 4.5;
           const g = this.ctx.createGain();
-          g.gain.value = 0.45;
+          g.gain.value = 0.40;
           noise.connect(band);
           band.connect(g);
           g.connect(this.masterGain);
@@ -1701,8 +1702,8 @@
       }
 
       playShiftOut() {
-        this.playTone(165, 0.045, 'triangle', 0.50, 0, 70);
-        this.playMetalClick(1120, 0.022, 0.42, 0);
+        this.playTone(165, 0.045, 'triangle', 0.45, 0, 70);
+        this.playMetalClick(1120, 0.022, 0.38, 0);
       }
 
       playGateCross() {
@@ -1715,13 +1716,13 @@
           notch.frequency.setValueAtTime(115, t);
           notch.frequency.exponentialRampToValueAtTime(48, t + 0.052);
           notchG.gain.setValueAtTime(0.001, t);
-          notchG.gain.linearRampToValueAtTime(0.76, t + 0.003);
+          notchG.gain.linearRampToValueAtTime(0.68, t + 0.003);
           notchG.gain.exponentialRampToValueAtTime(0.001, t + 0.056);
           notch.connect(notchG);
           notchG.connect(this.masterGain);
           notch.start(t);
           notch.stop(t + 0.062);
-          this.playMetalClick(720, 0.020, 0.62, 0.002);
+          this.playMetalClick(720, 0.020, 0.56, 0.002);
         } catch (err) {}
       }
 
@@ -1735,7 +1736,7 @@
           clunk.frequency.setValueAtTime(150, t);
           clunk.frequency.exponentialRampToValueAtTime(46, t + 0.075);
           clunkG.gain.setValueAtTime(0.001, t);
-          clunkG.gain.linearRampToValueAtTime(0.98, t + 0.004);
+          clunkG.gain.linearRampToValueAtTime(0.86, t + 0.004);
           clunkG.gain.exponentialRampToValueAtTime(0.001, t + 0.080);
           clunk.connect(clunkG);
           clunkG.connect(this.masterGain);
@@ -1748,14 +1749,14 @@
           sub.frequency.setValueAtTime(125, t);
           sub.frequency.exponentialRampToValueAtTime(42, t + 0.068);
           subG.gain.setValueAtTime(0.001, t);
-          subG.gain.linearRampToValueAtTime(0.88, t + 0.003);
+          subG.gain.linearRampToValueAtTime(0.76, t + 0.003);
           subG.gain.exponentialRampToValueAtTime(0.001, t + 0.072);
           sub.connect(subG);
           subG.connect(this.masterGain);
           sub.start(t);
           sub.stop(t + 0.078);
 
-          this.playMetalClick(1020, 0.028, 0.85, 0.003);
+          this.playMetalClick(1020, 0.028, 0.72, 0.003);
         } catch (err) {}
       }
 
@@ -1769,13 +1770,13 @@
           body.frequency.setValueAtTime(240, t);
           body.frequency.exponentialRampToValueAtTime(95, t + 0.032);
           bodyG.gain.setValueAtTime(0.001, t);
-          bodyG.gain.linearRampToValueAtTime(0.62, t + 0.002);
+          bodyG.gain.linearRampToValueAtTime(0.55, t + 0.002);
           bodyG.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
           body.connect(bodyG);
           bodyG.connect(this.masterGain);
           body.start(t);
           body.stop(t + 0.040);
-          this.playMetalClick(1380, 0.020, 0.58, 0);
+          this.playMetalClick(1380, 0.020, 0.50, 0);
         } catch (err) {}
       }
 
@@ -1884,15 +1885,6 @@
           barkSaw.start(fireT); barkSaw.stop(fireT + 0.68);
         } catch (err) {}
       }
-
-      playRevMatch(isPerfect) {
-        if (isPerfect) {
-          this.playTone(587.33, 0.09, 'sine', 0.22);
-          this.playTone(880, 0.16, 'sine', 0.24, 0.08);
-        } else {
-          this.playTone(523.25, 0.1, 'sine', 0.19);
-        }
-      }
     }
 
     const audio = new CarAudio();
@@ -1992,6 +1984,7 @@
       const commitNeutralAtSide = () => {
         state.lastGearFrom = fromGear;
         state.gear = 0;
+        state.shiftEngageTimer = 0;
         updateGearButtonsUI(0);
         if (Math.abs(targetX - 0.50) > 0.01) state.shiftAnimTimers.push(setTimeout(finishToCenterN, 95));
         else state.isShiftAnimating = false;
@@ -2009,6 +2002,7 @@
       audio.playGateCross();
       state.lastGearFrom = fromGear;
       state.gear = 0;
+      state.shiftEngageTimer = 0;
       updateGearButtonsUI(0);
       syncKnobVisual(0, { x: fromPos.x, y: GATE_Y_MID }, false);
       if (Math.abs(fromPos.x - targetX) > 0.02) {
@@ -2074,6 +2068,7 @@
         state.lastGearFrom = fromGear;
         state.gear = targetGear;
         state.clutchWasDisengaged = true;
+        state.shiftEngageTimer = 0;
         updateGearButtonsUI(targetGear);
         syncKnobVisual(targetGear, null, false);
         audio.playShiftIn();
@@ -2140,6 +2135,7 @@
       state.lugTimer = 0;
       state.biteHoldTime = 0;
       state.launchPrimed = false;
+      state.shiftEngageTimer = 0;
       state.shutdownTimer = SPECS.shutdownDuration;
       state.shutdownStartRpm = Math.max(520, state.rpm);
       state.popQueue = [];
@@ -2176,6 +2172,7 @@
         state.lugTimer = 0;
         state.biteHoldTime = 0;
         state.launchPrimed = false;
+        state.shiftEngageTimer = 0;
         state.shutdownTimer = 0;
         state.rpm = 340;
         audio.playIgnitionOn();
@@ -2210,6 +2207,7 @@
       else {
         clearShiftTimers(); state.shiftSuppressTimer = 0.55; state.popQueue = [];
         state.lastGearFrom = state.gear; state.gear = target; state.clutchWasDisengaged = true;
+        state.shiftEngageTimer = 0;
         updateGearButtonsUI(target); syncKnobVisual(target); audio.playShiftIn(); state.chassisVelY += 34;
       }
     }
@@ -2342,7 +2340,7 @@
     });
 
     // =========================================================================
-    // 4. Real-World W211 E55 AMG Physics (v84: Sensitive Launch & Stall Recovery)
+    // 4. Real-World W211 E55 AMG Physics (v86: Free Smooth Shifting)
     // =========================================================================
     function getTorque(rpm) {
       if (rpm < 400) return 380;
@@ -2399,7 +2397,7 @@
       for (let i = 0; i < count; i++) {
         const jitter = (i === 1 && Math.random() < 0.55) ? 0.058 : (0.11 + Math.random() * 0.21);
         cursor += (i === 0 ? 0 : jitter);
-        state.popQueue.push({ t: cursor, strength: 0.88 + Math.random() * 0.32, minRpm: 1350 + i * 75 });
+        state.popQueue.push({ t: cursor, strength: 0.78 + Math.random() * 0.26, minRpm: 1350 + i * 75 });
       }
     }
 
@@ -2486,7 +2484,6 @@
         }
         state.prevInBite = inBiteZone;
 
-        // Track half-clutch dwell/crossing when launching from low speed
         if (inGear && isLaunchGear && inBiteZone) {
           state.biteHoldTime = Math.min(1.5, state.biteHoldTime + clampedDt);
           if (state.biteHoldTime >= 0.08 || effGas >= 0.08) {
@@ -2498,29 +2495,33 @@
         }
 
         if (!inGear || engagement < 0.005) {
-          // Pressing clutch back in (clutch >= 0.63 or neutral) smoothly recovers engine from lugging!
           state.lugTimer = 0;
+          state.shiftEngageTimer = 0;
           const targetRpm = SPECS.idleRpm + effGas * (SPECS.fuelCutRpm - SPECS.idleRpm);
           const rate = effGas > 0.04 ? (2.8 + effGas * 3.4) : 3.2;
           state.rpm += (targetRpm - state.rpm) * Math.min(1, clampedDt * rate);
           if (state.clutch > SPECS.biteLow) state.clutchWasDisengaged = true;
         } else {
-          // Instant recovery if user quickly presses clutch back inside bite/disengaged zone while lugging
           if (state.clutch >= SPECS.biteLow) {
             state.lugTimer = Math.max(0, state.lugTimer - clampedDt * 4.0);
           }
 
-          const rpmDiff = state.rpm - wheelRpm;
+          // v86: Free, smooth shifting within non-over-rev limits.
+          // No "다운시프트 체결" popup or rev-match chime beep at all.
+          // Only warn on extreme over-rev (rpm > 6600 on upshift or wheelRpm > 6800 on downshift).
           if (state.clutchWasDisengaged && state.clutch <= SPECS.biteLow + 0.04) {
-            const isDownshift = state.lastGearFrom > state.gear && state.gear >= 1;
-            if (isDownshift && state.speedMs > 4.5) {
-              if (Math.abs(rpmDiff) < 350) { showBadge('다운시프트 체결', '', 'perfect'); audio.playRevMatch(true); }
-              else if (Math.abs(rpmDiff) < 680) { showBadge('다운시프트 체결', '', 'good'); audio.playRevMatch(false); }
-              else if (rpmDiff < -850) { showBadge('회전수 불일치', '', 'shock'); state.chassisVelY += 36; shakeScreen(); state.speedMs *= 0.94; }
-            } else if (!isLaunchGear && state.speedMs > 5 && Math.abs(rpmDiff) > 1750) {
-              showBadge('회전수 불일치', '', 'shock'); state.chassisVelY += 24; shakeScreen();
+            state.shiftEngageTimer += clampedDt;
+            if (state.shiftEngageTimer >= 0.14) {
+              if (state.rpm > 6650 || wheelRpm > 6800) {
+                showBadge('회전수 한계', '', 'danger');
+                state.chassisVelY += 18;
+                shakeScreen();
+              }
+              state.clutchWasDisengaged = false;
+              state.shiftEngageTimer = 0;
             }
-            state.clutchWasDisengaged = false;
+          } else {
+            state.shiftEngageTimer = 0;
           }
 
           if (inBiteZone && isLaunchGear) {
@@ -2557,10 +2558,6 @@
             state.rpm += (targetLoadedRpm - state.rpm) * Math.min(1, clampedDt * 8.0);
           }
 
-          // v84: Sensitive clutch launch & realistic lugging stall-recovery window
-          // From standstill/low speed (absSpdNow < 3.0 m/s), dumping clutch rapidly or releasing below bite zone (clutch < 0.38)
-          // without sufficient throttle / half-clutch dwell drags RPM down into a brief lug window;
-          // pressing clutch back to >= 0.63 recovers the engine to idle, otherwise it stalls!
           const absSpdNow = Math.abs(state.speedMs);
           const skippedBiteOrDumped = isLaunchGear && absSpdNow < 3.0 && state.clutch < 0.38 &&
             (clutchDropRate > 0.65 || (!state.launchPrimed && effGas < 0.22) || effGas < 0.16);
@@ -4206,7 +4203,6 @@
         if (isCockpit) drawW211CockpitView(pitchOffset);
         else drawW211RearView();
         cCtx.clearRect(0, 0, CW, CH);
-        // Shift cluster slightly left so it never overlaps the right-side circular ENGINE START/STOP button
         const availW = Math.max(180, CW - 76);
         const clusterScale = Math.max(0.70, Math.min(1.08, Math.min(availW / 270, CH / 96)));
         drawW211AmgCluster(cCtx, availW * 0.49, CH * 0.48, clusterScale);
