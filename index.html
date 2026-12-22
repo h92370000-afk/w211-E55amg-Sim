@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>W211 E55 AMG 수동변속 시뮬레이터 v86</title>
+  <title>W211 E55 AMG 수동변속 시뮬레이터 v87</title>
   <style>
     * {
       box-sizing: border-box;
@@ -867,7 +867,7 @@
     }
 
     // =========================================================================
-    // 1. Real W211 E55 AMG Specs & Simulation State (v86)
+    // 1. Real W211 E55 AMG Specs & Simulation State (v87)
     // =========================================================================
     const SPECS = {
       mass: 1922,
@@ -1134,7 +1134,7 @@
     const gearHitButtons = Array.from(document.querySelectorAll('.gear-slot-hit'));
 
     // =========================================================================
-    // 2. Clean Cross-Plane V8 Web Audio Engine (v86: Zero Pops / No Chime)
+    // 2. Clean Cross-Plane V8 Web Audio Engine (v87: Boosted Output for 25/150)
     // =========================================================================
     const V8_AUDIO = {
       idleLfoMaxRpm: 1250,
@@ -1258,13 +1258,13 @@
           this.tickBuffer = this.createRelayBuffer(true);
           this.tockBuffer = this.createRelayBuffer(false);
           this.relayGain = this.ctx.createGain();
-          this.relayGain.gain.value = 0.90;
+          this.relayGain.gain.value = 2.40;
           this.relayGain.connect(this.ctx.destination);
 
           this.compressor = this.ctx.createDynamicsCompressor();
-          this.compressor.threshold.value = -16;
+          this.compressor.threshold.value = -18;
           this.compressor.knee.value = 24;
-          this.compressor.ratio.value = 4.0;
+          this.compressor.ratio.value = 8.0;
           this.compressor.attack.value = 0.008;
           this.compressor.release.value = 0.14;
 
@@ -1291,7 +1291,7 @@
           this.highCut.gain.value = V8_AUDIO.highCutGainDb;
 
           this.masterGain = this.ctx.createGain();
-          this.masterGain.gain.value = 2.55;
+          this.masterGain.gain.value = 8.20;
 
           this.engineGain = this.ctx.createGain();
           this.engineGain.gain.value = 0;
@@ -1438,11 +1438,11 @@
 
           if (this.masterGain && this.masterGain.gain) {
             this.masterGain.gain.cancelScheduledValues(now);
-            this.masterGain.gain.setTargetAtTime(2.55, now, 0.025);
+            this.masterGain.gain.setTargetAtTime(8.20, now, 0.025);
           }
           if (this.relayGain && this.relayGain.gain) {
             this.relayGain.gain.cancelScheduledValues(now);
-            this.relayGain.gain.setTargetAtTime(0.90, now, 0.025);
+            this.relayGain.gain.setTargetAtTime(2.40, now, 0.025);
           }
           if (shouldBeActive && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
         } catch (err) {}
@@ -2340,7 +2340,7 @@
     });
 
     // =========================================================================
-    // 4. Real-World W211 E55 AMG Physics (v86: Free Smooth Shifting)
+    // 4. Real-World W211 E55 AMG Physics (v87: Free Smooth Shifting)
     // =========================================================================
     function getTorque(rpm) {
       if (rpm < 400) return 380;
@@ -2506,9 +2506,6 @@
             state.lugTimer = Math.max(0, state.lugTimer - clampedDt * 4.0);
           }
 
-          // v86: Free, smooth shifting within non-over-rev limits.
-          // No "다운시프트 체결" popup or rev-match chime beep at all.
-          // Only warn on extreme over-rev (rpm > 6600 on upshift or wheelRpm > 6800 on downshift).
           if (state.clutchWasDisengaged && state.clutch <= SPECS.biteLow + 0.04) {
             state.shiftEngageTimer += clampedDt;
             if (state.shiftEngageTimer >= 0.14) {
