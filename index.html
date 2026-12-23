@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>W211 E55 AMG 수동변속 시뮬레이터 v87</title>
+  <title>W211 E55 AMG 수동변속 시뮬레이터 v88</title>
   <style>
     * {
       box-sizing: border-box;
@@ -867,7 +867,7 @@
     }
 
     // =========================================================================
-    // 1. Real W211 E55 AMG Specs & Simulation State (v87)
+    // 1. Real W211 E55 AMG Specs & Simulation State (v88)
     // =========================================================================
     const SPECS = {
       mass: 1922,
@@ -1134,7 +1134,7 @@
     const gearHitButtons = Array.from(document.querySelectorAll('.gear-slot-hit'));
 
     // =========================================================================
-    // 2. Clean Cross-Plane V8 Web Audio Engine (v87: Boosted Output for 25/150)
+    // 2. Clean Cross-Plane V8 Web Audio Engine (v88: Boosted Output + Crisp Pops)
     // =========================================================================
     const V8_AUDIO = {
       idleLfoMaxRpm: 1250,
@@ -1263,7 +1263,7 @@
 
           this.compressor = this.ctx.createDynamicsCompressor();
           this.compressor.threshold.value = -18;
-          this.compressor.knee.value = 24;
+          this.compressor.knee.value = 20;
           this.compressor.ratio.value = 8.0;
           this.compressor.attack.value = 0.008;
           this.compressor.release.value = 0.14;
@@ -1593,47 +1593,53 @@
         } catch (err) {}
       }
 
+      // v88: Crisp, distinct overrun exhaust pop ("파바박 파박") routed directly
+      // to compressor (bypassing heavy low-pass/low-shelf V8 engine filtering)
       playExhaustPop(intensity = 1.0) {
         try {
           if (this.isBackgrounded || !this.ensureReady() || !this.whiteNoiseBuf) return;
           const now = this.ctx.currentTime;
 
-          const thump = this.ctx.createOscillator();
-          const thumpG = this.ctx.createGain();
-          const basePitch = 84 + Math.random() * 52;
-          thump.type = Math.random() < 0.65 ? 'sine' : 'triangle';
-          thump.frequency.setValueAtTime(basePitch, now);
-          thump.frequency.exponentialRampToValueAtTime(24, now + 0.09 + Math.random() * 0.04);
+          // 1. Punchy upper-bass transient snap (140–220 Hz dropping rapidly to 48 Hz in 55ms)
+          const snapOsc = this.ctx.createOscillator();
+          const snapG = this.ctx.createGain();
+          const startPitch = 140 + Math.random() * 80;
+          snapOsc.type = 'triangle';
+          snapOsc.frequency.setValueAtTime(startPitch, now);
+          snapOsc.frequency.exponentialRampToValueAtTime(48, now + 0.055);
 
-          const thumpVol = Math.min(0.72, (0.48 + Math.random() * 0.22) * intensity);
-          thumpG.gain.setValueAtTime(0.001, now);
-          thumpG.gain.linearRampToValueAtTime(thumpVol, now + 0.008);
-          thumpG.gain.exponentialRampToValueAtTime(0.001, now + 0.12 + Math.random() * 0.05);
+          const snapVol = Math.min(0.95, (0.64 + Math.random() * 0.24) * intensity);
+          snapG.gain.setValueAtTime(0.001, now);
+          snapG.gain.linearRampToValueAtTime(snapVol, now + 0.0025);
+          snapG.gain.exponentialRampToValueAtTime(0.001, now + 0.062);
 
-          thump.connect(thumpG);
-          thumpG.connect(this.compressor);
-          thump.start(now);
-          thump.stop(now + 0.19);
+          snapOsc.connect(snapG);
+          snapG.connect(this.compressor);
+          snapOsc.start(now);
+          snapOsc.stop(now + 0.070);
 
+          // 2. Sharp high-mid bandpass noise crack (1400–2600 Hz, Q 1.6–2.4, 2–3ms attack, 35–65ms decay)
           const crack = this.ctx.createBufferSource();
           crack.buffer = this.whiteNoiseBuf;
           const offset = Math.random() * 0.45;
-          const dur = 0.05 + Math.random() * 0.065;
+          const dur = 0.035 + Math.random() * 0.030;
+          const attack = 0.002 + Math.random() * 0.001;
+
           const filt = this.ctx.createBiquadFilter();
           filt.type = 'bandpass';
-          filt.frequency.setValueAtTime(520 + Math.random() * 680, now);
-          filt.Q.setValueAtTime(1.2 + Math.random() * 1.0, now);
+          filt.frequency.setValueAtTime(1400 + Math.random() * 1200, now);
+          filt.Q.setValueAtTime(1.6 + Math.random() * 0.8, now);
 
           const crackG = this.ctx.createGain();
-          const crackVol = Math.min(0.58, (0.34 + Math.random() * 0.20) * intensity);
+          const crackVol = Math.min(0.92, (0.62 + Math.random() * 0.26) * intensity);
           crackG.gain.setValueAtTime(0.001, now);
-          crackG.gain.linearRampToValueAtTime(crackVol, now + 0.006);
-          crackG.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          crackG.gain.linearRampToValueAtTime(crackVol, now + attack);
+          crackG.gain.exponentialRampToValueAtTime(0.001, now + attack + dur);
 
           crack.connect(filt);
           filt.connect(crackG);
           crackG.connect(this.compressor);
-          crack.start(now, offset, dur + 0.02);
+          crack.start(now, offset, attack + dur + 0.015);
         } catch (err) {}
       }
 
@@ -2190,12 +2196,13 @@
       showBadge('주행 모드 변경', '', 'info');
     }
 
+    // v88: Require clutch >= SPECS.biteLow (0.63, i.e., 63%+) to engage any gear other than N (0)
     function shiftToGear(target, useRhythmicAnim = false) {
       audio.ensureReady();
       if (target === state.gear && !state.isShiftAnimating) { syncKnobVisual(target); return; }
-      if (state.clutch < 0.50 && target !== 0) {
+      if (state.clutch < SPECS.biteLow && target !== 0) {
         clearShiftTimers(); audio.playGrind(); shakeScreen(); syncKnobVisual(state.gear);
-        showBadge('변속 거부', '', 'danger');
+        showBadge('변속 거부', '클러치를 63% 이상 밟으세요', 'danger');
         return;
       }
       if (target === -1 && state.speedMs > 1.5) {
@@ -2340,7 +2347,7 @@
     });
 
     // =========================================================================
-    // 4. Real-World W211 E55 AMG Physics (v87: Free Smooth Shifting)
+    // 4. Real-World W211 E55 AMG Physics (Free Smooth Shifting)
     // =========================================================================
     function getTorque(rpm) {
       if (rpm < 400) return 380;
